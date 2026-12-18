@@ -156,7 +156,7 @@ function buildField(field: SettingsField): FieldHandle {
     );
 
     const control = el('div', { class: 'slt-m-field-control' });
-    let input: HTMLInputElement | HTMLSelectElement;
+    let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     let syncLanguages: ((value: string) => void) | null = null;
 
     if (field.type === 'toggle') {
@@ -222,6 +222,18 @@ function buildField(field: SettingsField): FieldHandle {
             add.value = '';
         };
         control.append(el('div', { class: 'slt-m-langs-box' }, list, add));
+    } else if (field.type === 'textarea') {
+        const area = el('textarea', {
+            class: 'slt-m-text slt-m-textarea',
+            id,
+            rows: 4,
+            placeholder: field.placeholder || '',
+            spellcheck: 'true',
+            'data-form-type': 'other',
+        });
+        if (field.maxLength) area.maxLength = field.maxLength;
+        input = area;
+        control.append(area);
     } else {
         input = el('input', {
             class: 'slt-m-text',
@@ -1663,6 +1675,9 @@ const SHELL_STYLES = `
 .slt-modal-root .slt-m-lang-remove:focus-visible { color: var(--slt-m-text); background: rgba(255, 255, 255, 0.12); }
 .slt-modal-root .slt-m-lang-remove svg { width: 10px; height: 10px; }
 .slt-modal-root .slt-m-field-languageRules { grid-template-columns: 1fr; align-items: start; gap: 8px; }
+.slt-modal-root .slt-m-field-textarea { grid-template-columns: 1fr; align-items: start; gap: 8px; }
+.slt-modal-root .slt-m-field-textarea .slt-m-field-control { align-items: flex-start; }
+.slt-modal-root .slt-m-textarea { min-height: 84px; resize: vertical; line-height: 1.45; text-overflow: clip; white-space: pre-wrap; }
 .slt-modal-root .slt-m-rules { display: flex; flex-direction: column; gap: 6px; }
 .slt-modal-root .slt-m-rules:empty { display: none; }
 .slt-modal-root .slt-m-rule {

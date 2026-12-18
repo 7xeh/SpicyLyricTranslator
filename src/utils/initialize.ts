@@ -45,6 +45,8 @@ export async function initialize(): Promise<void> {
         geminiApiKey: state.geminiApiKey,
         geminiModel: state.geminiModel,
         geminiTemperature: state.geminiTemperature,
+        geminiThinkingLevel: state.geminiThinkingLevel,
+        translationInstructions: state.translationInstructions,
         grokApiKey: state.grokApiKey,
         grokModel: state.grokModel,
         anthropicApiKey: state.anthropicApiKey,

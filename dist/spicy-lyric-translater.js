@@ -2829,6 +2829,8 @@ var SpicyLyricTranslater = (() => {
   }
 
   // src/utils/translator.ts
+  var GEMINI_THINKING_LEVELS = ["default", "minimal", "low", "medium", "high"];
+  var MAX_TRANSLATION_INSTRUCTIONS_LENGTH = 2e3;
   var DEFAULT_OPENAI_MODEL = DEFAULT_MODELS.openai;
   var DEFAULT_GEMINI_MODEL = DEFAULT_MODELS.gemini;
   var DEFAULT_GROK_MODEL = DEFAULT_MODELS.grok;
@@ -2848,6 +2850,8 @@ var SpicyLyricTranslater = (() => {
   var geminiApiKey = "";
   var geminiModel = DEFAULT_GEMINI_MODEL;
   var geminiTemperature = 0.3;
+  var geminiThinkingLevel = "default";
+  var translationInstructions = "";
   var grokApiKey = "";
   var grokModel = DEFAULT_GROK_MODEL;
   var anthropicApiKey = "";
@@ -2891,8 +2895,18 @@ var SpicyLyricTranslater = (() => {
     const song = activeSongContext.artist ? `"${activeSongContext.title}" by ${activeSongContext.artist}` : `"${activeSongContext.title}"`;
     return ` The lyrics are from the song ${song}. Use this only as context, for example to recognize names, characters and references, and keep names as names. Do not translate or output the title or artist.`;
   }
+  function normalizeTranslationInstructions(value) {
+    return (value || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B-\u001F\u007F]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_TRANSLATION_INSTRUCTIONS_LENGTH).trim();
+  }
+  function buildUserInstructionsNote() {
+    if (!translationInstructions)
+      return "";
+    return `
+Extra instructions from the listener. Follow them for word choice, tone and style, but still output only the translation with exactly one output line per input line:
+${translationInstructions}`;
+  }
   function buildLyricsTranslationInstruction(langName) {
-    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}`;
+    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}${buildUserInstructionsNote()}`;
   }
   function recordApiUsage(usage) {
     if (!activeMetricsSession)
@@ -3517,6 +3531,10 @@ var SpicyLyricTranslater = (() => {
         geminiModel = normalizeGeminiModelName(apiKeys.geminiModel);
       if (apiKeys.geminiTemperature !== void 0)
         geminiTemperature = normalizeGeminiTemperature(apiKeys.geminiTemperature);
+      if (apiKeys.geminiThinkingLevel !== void 0)
+        geminiThinkingLevel = normalizeGeminiThinkingLevel(apiKeys.geminiThinkingLevel);
+      if (apiKeys.translationInstructions !== void 0)
+        translationInstructions = normalizeTranslationInstructions(apiKeys.translationInstructions);
       if (apiKeys.grokApiKey !== void 0)
         grokApiKey = apiKeys.grokApiKey.trim();
       if (apiKeys.grokModel !== void 0)
@@ -3931,6 +3949,43 @@ var SpicyLyricTranslater = (() => {
     }
     return Math.min(2, Math.max(0, parsed));
   }
+  function normalizeGeminiThinkingLevel(value) {
+    const normalized = String(value ?? "").trim().toLowerCase();
+    return GEMINI_THINKING_LEVELS.includes(normalized) ? normalized : "default";
+  }
+  function resolveGeminiThinkingLevel(model) {
+    if (geminiThinkingLevel === "default")
+      return null;
+    if (geminiThinkingLevel === "minimal" && /-pro\b/.test(model))
+      return "low";
+    return geminiThinkingLevel;
+  }
+  var GEMINI_THINKING_HEADROOM = {
+    default: 8192,
+    minimal: 0,
+    low: 4096,
+    medium: 8192,
+    high: 16384
+  };
+  function buildGeminiGenerationConfig(text3, model, includeThinking) {
+    const config = {
+      temperature: geminiTemperature,
+      maxOutputTokens: Math.max(text3.length * 3, 2048) + GEMINI_THINKING_HEADROOM[geminiThinkingLevel]
+    };
+    const level = includeThinking ? resolveGeminiThinkingLevel(model) : null;
+    if (level)
+      config.thinkingConfig = { thinkingLevel: level };
+    return config;
+  }
+  function isGeminiThinkingRejection(error2) {
+    return error2 instanceof NonRetryableProviderError && error2.status === 400 && /thinking/i.test(error2.message);
+  }
+  function extractGeminiText(data) {
+    const parts = data?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts))
+      return "";
+    return parts.filter((part) => part && !part.thought && typeof part.text === "string").map((part) => part.text).join("").trim();
+  }
   function normalizeMaxParallelChunks(value) {
     const parsed = typeof value === "number" ? value : Number.parseInt(String(value ?? ""), 10);
     if (!Number.isFinite(parsed)) {
@@ -3953,8 +4008,9 @@ var SpicyLyricTranslater = (() => {
       throw createProviderConfigError("Gemini API key not configured. Set it in Settings.");
     }
     const langName = getTranslationLanguageName(targetLang);
-    const data = await postJsonProvider(
-      getGeminiGenerateContentUrl(geminiModel),
+    const model = normalizeGeminiModelName(geminiModel);
+    const send = (includeThinking) => postJsonProvider(
+      getGeminiGenerateContentUrl(model),
       {
         contents: [
           {
@@ -3967,21 +4023,25 @@ ${text3}`
             ]
           }
         ],
-        generationConfig: {
-          temperature: geminiTemperature,
-          maxOutputTokens: Math.max(text3.length * 3, 2048)
-        }
+        generationConfig: buildGeminiGenerationConfig(text3, model, includeThinking)
       },
       getGeminiHeaders(geminiApiKey),
       "Gemini",
       { preferCosmos: true }
     );
+    let data;
+    try {
+      data = await send(true);
+    } catch (error2) {
+      if (!resolveGeminiThinkingLevel(model) || !isGeminiThinkingRejection(error2))
+        throw error2;
+      warn(`Gemini model ${model} rejected thinking level ${geminiThinkingLevel}, retrying with its default`);
+      data = await send(false);
+    }
     recordApiUsage(extractGeminiUsage(data));
-    if (data.candidates && data.candidates.length > 0) {
-      const translation = data.candidates[0]?.content?.parts?.[0]?.text?.trim();
-      if (translation) {
-        return { translation };
-      }
+    const translation = extractGeminiText(data);
+    if (translation) {
+      return { translation };
     }
     throw new Error("Invalid response from Gemini API");
   }
@@ -5921,6 +5981,8 @@ ${text3}`
     geminiApiKey: storage.getSecret("gemini-api-key") || "",
     geminiModel: resolveModelId("gemini", storage.get("gemini-model")),
     geminiTemperature: storage.get("gemini-temperature") || "0.3",
+    geminiThinkingLevel: storage.get("gemini-thinking-level") || "default",
+    translationInstructions: storage.get("translation-instructions") || "",
     grokApiKey: storage.getSecret("grok-api-key") || "",
     grokModel: resolveModelId("grok", storage.get("grok-model")),
     anthropicApiKey: storage.getSecret("anthropic-api-key") || "",
@@ -13027,7 +13089,7 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
   }
   var LOADER_METADATA = getLoaderMetadata();
   var IS_LOADER_MODE = LOADER_METADATA?.IsLoader === true;
-  var CURRENT_VERSION = LOADER_METADATA?.LoadedVersion || (true ? "2.3.1" : "0.0.0");
+  var CURRENT_VERSION = LOADER_METADATA?.LoadedVersion || (true ? "2.3.2" : "0.0.0");
   var LOADED_HASH = typeof LOADER_METADATA?.ContentHash === "string" ? LOADER_METADATA.ContentHash : "";
   var GITHUB_REPO = "7xeh/SpicyLyricTranslator";
   var GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
@@ -13095,7 +13157,7 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
     return LOADED_HASH ? LOADED_HASH.substring(0, length) : "";
   }
   function getBuildHash() {
-    return !"91503268da13cc2ad6345cdf8c1314b9e7e07228ee4c9a60deee5cf0f699109e".startsWith("SLT_BUILD_HASH_PLACEHOLDER") ? "91503268da13cc2ad6345cdf8c1314b9e7e07228ee4c9a60deee5cf0f699109e" : "";
+    return !"2a0154a3aa0e8b92b6064f66fd4689e85d3ad4e2ccfcc3f752531ec0bc783761".startsWith("SLT_BUILD_HASH_PLACEHOLDER") ? "2a0154a3aa0e8b92b6064f66fd4689e85d3ad4e2ccfcc3f752531ec0bc783761" : "";
   }
   function getDisplayHash() {
     if (LOADED_HASH)
@@ -14652,7 +14714,8 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
       storageKey: "custom-api-format",
       defaultValue: "generic",
       options: CUSTOM_API_FORMAT_OPTIONS,
-      visibleForApis: ["custom"]
+      visibleForApis: ["custom"],
+      effects: ["fieldVisibility"]
     },
     {
       id: "custom-api-key",
@@ -14781,6 +14844,24 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
       visibleForApis: ["gemini"]
     },
     {
+      id: "gemini-thinking-level",
+      section: "Gemini",
+      keywords: "gemini thinking thought level reasoning depth quality grammar korean japanese",
+      label: "Gemini Thinking Level",
+      type: "select",
+      storageKey: "gemini-thinking-level",
+      defaultValue: "default",
+      options: [
+        { value: "default", text: "Model default" },
+        { value: "minimal", text: "Minimal (fastest)" },
+        { value: "low", text: "Low" },
+        { value: "medium", text: "Medium" },
+        { value: "high", text: "High (best quality)" }
+      ],
+      description: "How much Gemini reasons before it answers. Higher levels help between languages with very different grammar, like English and Korean, but are slower and use more tokens. Pro models start at Low",
+      visibleForApis: ["gemini"]
+    },
+    {
       id: "grok-api-key",
       section: "Grok",
       keywords: "grok xai key token auth secret",
@@ -14833,6 +14914,21 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
       },
       description: "Models available to your API key, refreshed automatically. Haiku is fastest and cheapest; Sonnet balances cost and quality; Opus is best for nuanced lyrics",
       visibleForApis: ["anthropic"]
+    },
+    {
+      id: "translation-instructions",
+      section: "Provider",
+      keywords: "custom extra instructions prompt glossary word choice style tone always translate keep untranslated",
+      label: "Extra Instructions",
+      type: "textarea",
+      storageKey: "translation-instructions",
+      defaultValue: "",
+      maxLength: MAX_TRANSLATION_INSTRUCTIONS_LENGTH,
+      placeholder: 'e.g. Always translate "baby" as "beb\xE9", never "nene" or "nena". Keep "oppa" untranslated.',
+      description: "Added to every AI translation request. Use it to force how certain words are translated, keep words untranslated, or set the tone.",
+      visibleForApis: ["openai", "gemini", "grok", "anthropic", "custom"],
+      visibleWhen: () => storage.get("preferred-api") !== "custom" || ["openai", "gemini"].includes(storage.get("custom-api-format") || "generic"),
+      effects: ["forgetTrackTranslations", "retranslate"]
     },
     {
       id: "max-parallel-chunks",
@@ -15074,6 +15170,8 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
       geminiApiKey: state.geminiApiKey,
       geminiModel: state.geminiModel,
       geminiTemperature: state.geminiTemperature,
+      geminiThinkingLevel: state.geminiThinkingLevel,
+      translationInstructions: state.translationInstructions,
       grokApiKey: state.grokApiKey,
       grokModel: state.grokModel,
       anthropicApiKey: state.anthropicApiKey,
@@ -15107,6 +15205,8 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
   function writeSettingValue(field, value) {
     if (field.type === "hotkey")
       value = normalizeHotkey(String(value));
+    if (field.id === "translation-instructions")
+      value = normalizeTranslationInstructions(String(value));
     if (field.type === "toggle") {
       storage.set(field.storageKey, String(Boolean(value)));
     } else if (field.secret) {
@@ -15201,6 +15301,14 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
         break;
       case "gemini-temperature":
         state.geminiTemperature = String(value);
+        configureTranslationApi();
+        break;
+      case "gemini-thinking-level":
+        state.geminiThinkingLevel = String(value);
+        configureTranslationApi();
+        break;
+      case "translation-instructions":
+        state.translationInstructions = String(value);
         configureTranslationApi();
         break;
       case "grok-api-key":
@@ -18750,6 +18858,19 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
         add.value = "";
       };
       control.append(el("div", { class: "slt-m-langs-box" }, list, add));
+    } else if (field.type === "textarea") {
+      const area = el("textarea", {
+        class: "slt-m-text slt-m-textarea",
+        id,
+        rows: 4,
+        placeholder: field.placeholder || "",
+        spellcheck: "true",
+        "data-form-type": "other"
+      });
+      if (field.maxLength)
+        area.maxLength = field.maxLength;
+      input = area;
+      control.append(area);
     } else {
       input = el("input", {
         class: "slt-m-text",
@@ -20284,6 +20405,9 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
 .slt-modal-root .slt-m-lang-remove:focus-visible { color: var(--slt-m-text); background: rgba(255, 255, 255, 0.12); }
 .slt-modal-root .slt-m-lang-remove svg { width: 10px; height: 10px; }
 .slt-modal-root .slt-m-field-languageRules { grid-template-columns: 1fr; align-items: start; gap: 8px; }
+.slt-modal-root .slt-m-field-textarea { grid-template-columns: 1fr; align-items: start; gap: 8px; }
+.slt-modal-root .slt-m-field-textarea .slt-m-field-control { align-items: flex-start; }
+.slt-modal-root .slt-m-textarea { min-height: 84px; resize: vertical; line-height: 1.45; text-overflow: clip; white-space: pre-wrap; }
 .slt-modal-root .slt-m-rules { display: flex; flex-direction: column; gap: 6px; }
 .slt-modal-root .slt-m-rules:empty { display: none; }
 .slt-modal-root .slt-m-rule {
@@ -20758,6 +20882,27 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
     input?.addEventListener("change", () => onChange(input.value));
     return row;
   }
+  function createNativeTextarea(id, label, currentValue, placeholder, maxLength, onChange) {
+    const row = document.createElement("div");
+    row.className = "x-settings-row";
+    row.dataset.settingsRow = "true";
+    row.innerHTML = `
+        <div class="x-settings-firstColumn">
+            <label class="e-10310-text encore-text-body-small encore-internal-color-text-subdued" for="${id}">${label}</label>
+        </div>
+        <div class="x-settings-secondColumn">
+            <textarea id="${id}" class="main-dropDown-dropDown" style="width: 300px; min-height: 84px; resize: vertical; padding: 8px; font: inherit; line-height: 1.4;" rows="4" placeholder="${escapeHtml3(placeholder)}" spellcheck="true" data-form-type="other"></textarea>
+        </div>
+    `;
+    const input = row.querySelector("textarea");
+    if (input) {
+      input.value = currentValue;
+      if (maxLength)
+        input.maxLength = maxLength;
+      input.addEventListener("change", () => onChange(input.value));
+    }
+    return row;
+  }
   function runSettingEffects(effects, value, deferRetranslate = false) {
     if (effects.includes("qualityIndicatorClass")) {
       document.body.classList.toggle("slt-hide-quality-indicator", !Boolean(value));
@@ -20868,6 +21013,8 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
       row = createNativeLanguageList(id, field.label, field.options || [], String(value), field.placeholder || "", (selected) => handleSettingChange(field, selected, root));
     } else if (field.type === "select") {
       row = createNativeDropdown(id, field.label, field.options || [], String(value), (selected) => handleSettingChange(field, selected, root));
+    } else if (field.type === "textarea") {
+      row = createNativeTextarea(id, field.label, String(value), field.placeholder || "", field.maxLength, (inputValue) => handleSettingChange(field, inputValue, root));
     } else {
       row = createNativeInput(id, field.label, field.type === "password" ? "password" : "text", String(value), field.placeholder || "", (inputValue) => handleSettingChange(field, inputValue, root));
       const input = row.querySelector("input");
@@ -23021,6 +23168,8 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
       geminiApiKey: state.geminiApiKey,
       geminiModel: state.geminiModel,
       geminiTemperature: state.geminiTemperature,
+      geminiThinkingLevel: state.geminiThinkingLevel,
+      translationInstructions: state.translationInstructions,
       grokApiKey: state.grokApiKey,
       grokModel: state.grokModel,
       anthropicApiKey: state.anthropicApiKey,

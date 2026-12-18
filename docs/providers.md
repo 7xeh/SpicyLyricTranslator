@@ -8,7 +8,7 @@ The extension supports eight translation backends. Pick whichever fits your budg
 | LibreTranslate | Depends on host | Custom URL; key required for hosted `libretranslate.com` |
 | DeepL | Yes | Header auth (`DeepL-Auth-Key`), free and pro hosts |
 | OpenAI | Yes | Configurable model |
-| Gemini | Yes | Configurable model and temperature |
+| Gemini | Yes | Configurable model, temperature and thinking level |
 | Grok (xAI) | Yes | Configurable model |
 | Claude (Anthropic) | Yes | Configurable model |
 | Custom endpoint | Optional | Generic, LibreTranslate-, OpenAI-, Gemini-, or DeepL-compatible formats |
@@ -42,7 +42,7 @@ Supports a custom model setting, so you can trade cost against quality.
 
 ### Gemini
 
-Supports custom model names and a temperature setting.
+Supports custom model names, a temperature setting, and a **Thinking Level** (Model default, Minimal, Low, Medium, High). Higher levels help between languages with very different grammar, like English and Korean, at the cost of speed and tokens. Pro models don't accept Minimal, so they get Low instead, and a model that rejects the level is retried once on its default.
 
 ### Grok (xAI)
 
@@ -69,4 +69,5 @@ An API key and a model name are both optional, depending on your endpoint.
 These apply to OpenAI, Gemini, Grok, Claude, and Custom:
 
 - **Regional variants** — the **Use Regional Variant** setting appears only when your target language has a variant and you're on one of these providers. Code-based providers have no variant model, so the option hides rather than silently returning the standard language.
+- **Extra Instructions** — free text added to every translation prompt, up to 2000 characters. Use it to pin a word's translation ("translate *baby* as *bebé*"), keep words untranslated, or set the tone. Saving it retranslates the current song. On Custom it shows only for the OpenAI and Gemini compatible formats.
 - **Parallel Translation Requests** — split long songs across 1–6 concurrent requests. Faster, but higher values increase API usage and can hit free-tier rate limits.

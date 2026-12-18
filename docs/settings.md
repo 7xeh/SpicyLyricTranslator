@@ -21,6 +21,7 @@ Settings live in two places, with the same options in both:
 | **Also Translate Background Vocals** | On by default. Translates the smaller background-vocal lines too and shows each translation under its line. Only songs whose lyrics have separate background vocals are affected. Also in the quick popup |
 | **Show Furigana** | Writes the hiragana reading above each kanji in Japanese lyrics, with or without translation. Readings light up with the words as they're sung. The Japanese dictionary (about 18 MB, from jsDelivr) downloads the first time and is cached after that. Also in the quick popup. To correct a reading, choose **Fix furigana readings** in the quick popup and click the reading: pick another dictionary reading, type your own kana, or hide it, for that line or the whole song. Corrections are saved on this device for that song |
 | **Translation API** | Google, LibreTranslate, DeepL, OpenAI, Gemini, Grok, Claude, or Custom |
+| **Extra Instructions** | Free text added to every AI translation prompt (OpenAI, Gemini, Grok, Claude, Custom). Pin word choices, keep words untranslated, or set the tone |
 | **Parallel Translation Requests** | 1–6 concurrent requests on LLM providers. Faster on long songs; higher values increase API usage and can hit free-tier rate limits |
 
 ## Provider credentials
@@ -33,7 +34,7 @@ Only the fields for your selected provider are shown. See [Providers](providers.
 | LibreTranslate | URL, API key |
 | DeepL | API key |
 | OpenAI | API key, model |
-| Gemini | API key, model, temperature |
+| Gemini | API key, model, temperature, thinking level |
 | Grok (xAI) | API key, model |
 | Claude (Anthropic) | API key, model |
 | Custom | URL, request format, API key (optional), model (optional) |

@@ -52,7 +52,9 @@ function resetState(): void {
         openaiModel: 'gpt-4o-mini',
         geminiApiKey: '',
         geminiModel: 'gemini-3.1-flash-lite',
-        geminiTemperature: '0.3'
+        geminiTemperature: '0.3',
+        geminiThinkingLevel: 'default',
+        translationInstructions: ''
     } as any);
 }
 
@@ -1542,4 +1544,133 @@ test('same-language provider echo is still discarded', async () => {
     const results = await translateLyrics(lines, 'en', undefined, 'en');
 
     assert.deepEqual(results.map(r => r.wasTranslated), [false, false]);
+});
+
+function captureGeminiBodies(bodies: any[], respond?: (body: any, index: number) => Response): void {
+    (globalThis as any).fetch = async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        bodies.push(body);
+        if (respond) return respond(body, bodies.length - 1);
+        return jsonResponse({ candidates: [{ content: { parts: [{ text: 'Xin chao' }] } }] });
+    };
+}
+
+test('Gemini sends the configured thinking level in thinkingConfig', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, { geminiApiKey: 'gemini-key', geminiThinkingLevel: 'high' } as any);
+
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies);
+
+    await translateText('\u3053\u3093\u306b\u3061\u306f', 'vi', 'ja');
+
+    assert.deepEqual(bodies[0].generationConfig.thinkingConfig, { thinkingLevel: 'high' });
+    assert.ok(bodies[0].generationConfig.maxOutputTokens >= 16384);
+});
+
+test('Gemini Pro models get Low when Minimal thinking is picked', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, {
+        geminiApiKey: 'gemini-key',
+        geminiModel: 'gemini-3.1-pro-preview',
+        geminiThinkingLevel: 'minimal'
+    } as any);
+
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies);
+
+    await translateText('\u3053\u3093\u306b\u3061\u306f', 'vi', 'ja');
+
+    assert.deepEqual(bodies[0].generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+});
+
+test('an unknown thinking level falls back to the model default', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, { geminiApiKey: 'gemini-key', geminiThinkingLevel: 'ultra' } as any);
+
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies);
+
+    await translateText('\u3053\u3093\u306b\u3061\u306f', 'vi', 'ja');
+
+    assert.equal(Object.prototype.hasOwnProperty.call(bodies[0].generationConfig, 'thinkingConfig'), false);
+});
+
+test('a model that rejects the thinking level is retried once without it', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, { geminiApiKey: 'gemini-key', geminiThinkingLevel: 'medium' } as any);
+
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies, (_body, index) => index === 0
+        ? jsonResponse({ error: { message: 'Thinking level is not supported for this model.' } }, false, 400)
+        : jsonResponse({ candidates: [{ content: { parts: [{ text: 'Xin chao' }] } }] }));
+
+    const result = await translateText('\u3053\u3093\u306b\u3061\u306f', 'vi', 'ja');
+
+    assert.equal(result.translatedText, 'Xin chao');
+    assert.equal(bodies.length, 2);
+    assert.deepEqual(bodies[0].generationConfig.thinkingConfig, { thinkingLevel: 'medium' });
+    assert.equal(Object.prototype.hasOwnProperty.call(bodies[1].generationConfig, 'thinkingConfig'), false);
+});
+
+test('Gemini skips thought parts and joins the answer text', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, { geminiApiKey: 'gemini-key', geminiThinkingLevel: 'low' } as any);
+
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies, () => jsonResponse({
+        candidates: [{ content: { parts: [{ text: 'thinking about it', thought: true }, { text: 'Xin ' }, { text: 'chao' }] } }]
+    }));
+
+    const result = await translateText('\u3053\u3093\u306b\u3061\u306f', 'vi', 'ja');
+
+    assert.equal(result.translatedText, 'Xin chao');
+});
+
+test('extra instructions are appended to the Gemini prompt', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, {
+        geminiApiKey: 'gemini-key',
+        maxParallelChunks: '1',
+        translationInstructions: '  Always translate "baby" as "bebé".\r\n\r\n\r\nKeep "oppa" untranslated.  '
+    } as any);
+
+    const prompts: string[] = [];
+    captureGeminiPrompts(prompts);
+
+    await translateLyrics(contextLines, 'es');
+
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /Extra instructions from the listener/);
+    assert.ok(prompts[0].includes('Always translate "baby" as "bebé".\n\nKeep "oppa" untranslated.'));
+});
+
+test('extra instructions reach the Claude system prompt', async () => {
+    resetState();
+    setPreferredApi('anthropic', undefined, {
+        anthropicApiKey: 'sk-ant-test',
+        translationInstructions: 'Use a casual tone.'
+    } as any);
+
+    const bodies: any[] = [];
+    (globalThis as any).fetch = async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body ?? '{}')));
+        return jsonResponse({ content: [{ type: 'text', text: 'Hola' }] });
+    };
+
+    await translateText('Hello there', 'es', 'en');
+
+    assert.match(bodies[0].system, /Use a casual tone\.$/);
+});
+
+test('without extra instructions the prompt has no listener note', async () => {
+    resetState();
+    setPreferredApi('gemini', undefined, { geminiApiKey: 'gemini-key', maxParallelChunks: '1' } as any);
+
+    const prompts: string[] = [];
+    captureGeminiPrompts(prompts);
+
+    await translateLyrics(contextLines, 'en');
+
+    assert.equal(prompts[0].includes('Extra instructions'), false);
 });

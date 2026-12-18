@@ -82,6 +82,8 @@ export interface ExtensionState {
     geminiApiKey: string;
     geminiModel: string;
     geminiTemperature: string;
+    geminiThinkingLevel: string;
+    translationInstructions: string;
     grokApiKey: string;
     grokModel: string;
     anthropicApiKey: string;
@@ -143,6 +145,8 @@ export const state: ExtensionState = {
     geminiApiKey: storage.getSecret('gemini-api-key') || '',
     geminiModel: resolveModelId('gemini', storage.get('gemini-model')),
     geminiTemperature: storage.get('gemini-temperature') || '0.3',
+    geminiThinkingLevel: storage.get('gemini-thinking-level') || 'default',
+    translationInstructions: storage.get('translation-instructions') || '',
     grokApiKey: storage.getSecret('grok-api-key') || '',
     grokModel: resolveModelId('grok', storage.get('grok-model')),
     anthropicApiKey: storage.getSecret('anthropic-api-key') || '',

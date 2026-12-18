@@ -313,6 +313,29 @@ function createNativeInput(id: string, label: string, type: string, currentValue
     return row;
 }
 
+function createNativeTextarea(id: string, label: string, currentValue: string, placeholder: string, maxLength: number | undefined, onChange: (value: string) => void): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'x-settings-row';
+    row.dataset.settingsRow = 'true';
+    row.innerHTML = `
+        <div class="x-settings-firstColumn">
+            <label class="e-10310-text encore-text-body-small encore-internal-color-text-subdued" for="${id}">${label}</label>
+        </div>
+        <div class="x-settings-secondColumn">
+            <textarea id="${id}" class="main-dropDown-dropDown" style="width: 300px; min-height: 84px; resize: vertical; padding: 8px; font: inherit; line-height: 1.4;" rows="4" placeholder="${escapeHtml(placeholder)}" spellcheck="true" data-form-type="other"></textarea>
+        </div>
+    `;
+
+    const input = row.querySelector('textarea') as HTMLTextAreaElement;
+    if (input) {
+        input.value = currentValue;
+        if (maxLength) input.maxLength = maxLength;
+        input.addEventListener('change', () => onChange(input.value));
+    }
+
+    return row;
+}
+
 function runSettingEffects(effects: SettingsEffect[], value: string | boolean, deferRetranslate: boolean = false): boolean {
     if (effects.includes('qualityIndicatorClass')) {
         document.body.classList.toggle('slt-hide-quality-indicator', !Boolean(value));
@@ -426,6 +449,8 @@ function createNativeFieldRow(field: SettingsField, root: ParentNode): HTMLEleme
         row = createNativeLanguageList(id, field.label, field.options || [], String(value), field.placeholder || '', selected => handleSettingChange(field, selected, root));
     } else if (field.type === 'select') {
         row = createNativeDropdown(id, field.label, field.options || [], String(value), selected => handleSettingChange(field, selected, root));
+    } else if (field.type === 'textarea') {
+        row = createNativeTextarea(id, field.label, String(value), field.placeholder || '', field.maxLength, inputValue => handleSettingChange(field, inputValue, root));
     } else {
         row = createNativeInput(id, field.label, field.type === 'password' ? 'password' : 'text', String(value), field.placeholder || '', inputValue => handleSettingChange(field, inputValue, root));
         const input = row.querySelector('input');

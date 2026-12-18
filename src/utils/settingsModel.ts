@@ -3,7 +3,7 @@ import type { NotificationLevel } from './state';
 import { storage } from './storage';
 import { notify } from './notify';
 import { OverlayMode } from './translationOverlay';
-import { SUPPORTED_LANGUAGES, setPreferredApi, getLanguageVariantForBase, resolveTargetLanguage } from './translator';
+import { SUPPORTED_LANGUAGES, setPreferredApi, getLanguageVariantForBase, resolveTargetLanguage, normalizeTranslationInstructions, MAX_TRANSLATION_INSTRUCTIONS_LENGTH } from './translator';
 import type { ApiPreference, CustomApiFormat } from './translator';
 import { getModelOptions, refreshModelCatalog, resolveModelId, MODEL_PROVIDERS } from './modelCatalog';
 import type { ModelProvider } from './modelCatalog';
@@ -11,7 +11,7 @@ import { normalizeHotkey } from './hotkeys';
 import { parseLanguageRules, NO_TRANSLATION } from './languageRules';
 import { parseFileTranslationMode } from './fileTranslations';
 
-export type SettingsFieldType = 'select' | 'toggle' | 'text' | 'password' | 'languages' | 'languageRules' | 'hotkey';
+export type SettingsFieldType = 'select' | 'toggle' | 'text' | 'textarea' | 'password' | 'languages' | 'languageRules' | 'hotkey';
 export type SettingsEffect = 'reapplyTranslations' | 'retranslate' | 'forgetTrackTranslations' | 'providerVisibility' | 'fieldVisibility' | 'qualityIndicatorClass' | 'connectionIndicatorClass' | 'romanizationDisplay' | 'furiganaDisplay' | 'backgroundVocals' | 'learningModeClass';
 
 export interface SettingsOption {
@@ -29,6 +29,7 @@ export interface SettingsField {
     options?: SettingsOption[];
     placeholder?: string;
     description?: string;
+    maxLength?: number;
     keywords?: string;
     secret?: boolean;
     visibleForApis?: ApiPreference[];
@@ -281,7 +282,8 @@ export const SETTINGS_SCHEMA: SettingsField[] = [
         storageKey: 'custom-api-format',
         defaultValue: 'generic',
         options: CUSTOM_API_FORMAT_OPTIONS,
-        visibleForApis: ['custom']
+        visibleForApis: ['custom'],
+        effects: ['fieldVisibility']
     },
     {
         id: 'custom-api-key',
@@ -410,6 +412,24 @@ export const SETTINGS_SCHEMA: SettingsField[] = [
         visibleForApis: ['gemini']
     },
     {
+        id: 'gemini-thinking-level',
+        section: 'Gemini',
+        keywords: 'gemini thinking thought level reasoning depth quality grammar korean japanese',
+        label: 'Gemini Thinking Level',
+        type: 'select',
+        storageKey: 'gemini-thinking-level',
+        defaultValue: 'default',
+        options: [
+            { value: 'default', text: 'Model default' },
+            { value: 'minimal', text: 'Minimal (fastest)' },
+            { value: 'low', text: 'Low' },
+            { value: 'medium', text: 'Medium' },
+            { value: 'high', text: 'High (best quality)' }
+        ],
+        description: 'How much Gemini reasons before it answers. Higher levels help between languages with very different grammar, like English and Korean, but are slower and use more tokens. Pro models start at Low',
+        visibleForApis: ['gemini']
+    },
+    {
         id: 'grok-api-key',
         section: 'Grok',
         keywords: 'grok xai key token auth secret',
@@ -462,6 +482,21 @@ export const SETTINGS_SCHEMA: SettingsField[] = [
         },
         description: 'Models available to your API key, refreshed automatically. Haiku is fastest and cheapest; Sonnet balances cost and quality; Opus is best for nuanced lyrics',
         visibleForApis: ['anthropic']
+    },
+    {
+        id: 'translation-instructions',
+        section: 'Provider',
+        keywords: 'custom extra instructions prompt glossary word choice style tone always translate keep untranslated',
+        label: 'Extra Instructions',
+        type: 'textarea',
+        storageKey: 'translation-instructions',
+        defaultValue: '',
+        maxLength: MAX_TRANSLATION_INSTRUCTIONS_LENGTH,
+        placeholder: 'e.g. Always translate "baby" as "bebé", never "nene" or "nena". Keep "oppa" untranslated.',
+        description: 'Added to every AI translation request. Use it to force how certain words are translated, keep words untranslated, or set the tone.',
+        visibleForApis: ['openai', 'gemini', 'grok', 'anthropic', 'custom'],
+        visibleWhen: () => storage.get('preferred-api') !== 'custom' || ['openai', 'gemini'].includes(storage.get('custom-api-format') || 'generic'),
+        effects: ['forgetTrackTranslations', 'retranslate']
     },
     {
         id: 'max-parallel-chunks',
@@ -720,6 +755,8 @@ function configureTranslationApi(): void {
         geminiApiKey: state.geminiApiKey,
         geminiModel: state.geminiModel,
         geminiTemperature: state.geminiTemperature,
+        geminiThinkingLevel: state.geminiThinkingLevel,
+        translationInstructions: state.translationInstructions,
         grokApiKey: state.grokApiKey,
         grokModel: state.grokModel,
         anthropicApiKey: state.anthropicApiKey,
@@ -758,6 +795,8 @@ function enforceLearningCoupling(fieldId: string, value: string | boolean): Sett
 
 export function writeSettingValue(field: SettingsField, value: string | boolean): SettingsEffect[] {
     if (field.type === 'hotkey') value = normalizeHotkey(String(value));
+
+    if (field.id === 'translation-instructions') value = normalizeTranslationInstructions(String(value));
 
     if (field.type === 'toggle') {
         storage.set(field.storageKey, String(Boolean(value)));
@@ -854,6 +893,14 @@ export function writeSettingValue(field: SettingsField, value: string | boolean)
             break;
         case 'gemini-temperature':
             state.geminiTemperature = String(value);
+            configureTranslationApi();
+            break;
+        case 'gemini-thinking-level':
+            state.geminiThinkingLevel = String(value);
+            configureTranslationApi();
+            break;
+        case 'translation-instructions':
+            state.translationInstructions = String(value);
             configureTranslationApi();
             break;
         case 'grok-api-key':

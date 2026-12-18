@@ -35,6 +35,9 @@ export interface TranslationCache {
 
 export type ApiPreference = 'google' | 'libretranslate' | 'deepl' | 'openai' | 'gemini' | 'grok' | 'anthropic' | 'custom';
 export type CustomApiFormat = 'generic' | 'libretranslate' | 'openai' | 'gemini' | 'deepl';
+export type GeminiThinkingLevel = 'default' | 'minimal' | 'low' | 'medium' | 'high';
+export const GEMINI_THINKING_LEVELS: GeminiThinkingLevel[] = ['default', 'minimal', 'low', 'medium', 'high'];
+export const MAX_TRANSLATION_INSTRUCTIONS_LENGTH = 2000;
 
 const DEFAULT_OPENAI_MODEL = DEFAULT_MODELS.openai;
 const DEFAULT_GEMINI_MODEL = DEFAULT_MODELS.gemini;
@@ -56,6 +59,8 @@ let openaiModel: string = DEFAULT_OPENAI_MODEL;
 let geminiApiKey: string = '';
 let geminiModel: string = DEFAULT_GEMINI_MODEL;
 let geminiTemperature: number = 0.3;
+let geminiThinkingLevel: GeminiThinkingLevel = 'default';
+let translationInstructions: string = '';
 let grokApiKey: string = '';
 let grokModel: string = DEFAULT_GROK_MODEL;
 let anthropicApiKey: string = '';
@@ -128,8 +133,23 @@ function buildSongContextNote(): string {
     return ` The lyrics are from the song ${song}. Use this only as context, for example to recognize names, characters and references, and keep names as names. Do not translate or output the title or artist.`;
 }
 
+export function normalizeTranslationInstructions(value: string | undefined): string {
+    return (value || '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/[\u0000-\u0008\u000B-\u001F\u007F]+/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, MAX_TRANSLATION_INSTRUCTIONS_LENGTH)
+        .trim();
+}
+
+function buildUserInstructionsNote(): string {
+    if (!translationInstructions) return '';
+    return `\nExtra instructions from the listener. Follow them for word choice, tone and style, but still output only the translation with exactly one output line per input line:\n${translationInstructions}`;
+}
+
 function buildLyricsTranslationInstruction(langName: string): string {
-    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}`;
+    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}${buildUserInstructionsNote()}`;
 }
 
 function recordApiUsage(usage: { input?: number; output?: number; total?: number } | null | undefined): void {
@@ -510,6 +530,8 @@ type ApiKeyConfig = {
     geminiApiKey?: string;
     geminiModel?: string;
     geminiTemperature?: string | number;
+    geminiThinkingLevel?: string;
+    translationInstructions?: string;
     grokApiKey?: string;
     grokModel?: string;
     anthropicApiKey?: string;
@@ -894,6 +916,8 @@ export function setPreferredApi(api: ApiPreference, customUrl?: string, apiKeys?
         if (apiKeys.geminiApiKey !== undefined) geminiApiKey = apiKeys.geminiApiKey.trim();
         if (apiKeys.geminiModel !== undefined) geminiModel = normalizeGeminiModelName(apiKeys.geminiModel);
         if (apiKeys.geminiTemperature !== undefined) geminiTemperature = normalizeGeminiTemperature(apiKeys.geminiTemperature);
+        if (apiKeys.geminiThinkingLevel !== undefined) geminiThinkingLevel = normalizeGeminiThinkingLevel(apiKeys.geminiThinkingLevel);
+        if (apiKeys.translationInstructions !== undefined) translationInstructions = normalizeTranslationInstructions(apiKeys.translationInstructions);
         if (apiKeys.grokApiKey !== undefined) grokApiKey = apiKeys.grokApiKey.trim();
         if (apiKeys.grokModel !== undefined) grokModel = normalizeGrokModelName(apiKeys.grokModel);
         if (apiKeys.anthropicApiKey !== undefined) anthropicApiKey = apiKeys.anthropicApiKey.trim();
@@ -1374,6 +1398,51 @@ function normalizeGeminiTemperature(value: string | number | undefined): number 
     return Math.min(2, Math.max(0, parsed));
 }
 
+export function normalizeGeminiThinkingLevel(value: string | undefined): GeminiThinkingLevel {
+    const normalized = String(value ?? '').trim().toLowerCase();
+    return (GEMINI_THINKING_LEVELS as string[]).includes(normalized) ? normalized as GeminiThinkingLevel : 'default';
+}
+
+function resolveGeminiThinkingLevel(model: string): Exclude<GeminiThinkingLevel, 'default'> | null {
+    if (geminiThinkingLevel === 'default') return null;
+    if (geminiThinkingLevel === 'minimal' && /-pro\b/.test(model)) return 'low';
+    return geminiThinkingLevel;
+}
+
+const GEMINI_THINKING_HEADROOM: Record<GeminiThinkingLevel, number> = {
+    default: 8192,
+    minimal: 0,
+    low: 4096,
+    medium: 8192,
+    high: 16384
+};
+
+function buildGeminiGenerationConfig(text: string, model: string, includeThinking: boolean): Record<string, unknown> {
+    const config: Record<string, unknown> = {
+        temperature: geminiTemperature,
+        maxOutputTokens: Math.max(text.length * 3, 2048) + GEMINI_THINKING_HEADROOM[geminiThinkingLevel]
+    };
+    const level = includeThinking ? resolveGeminiThinkingLevel(model) : null;
+    if (level) config.thinkingConfig = { thinkingLevel: level };
+    return config;
+}
+
+function isGeminiThinkingRejection(error: unknown): boolean {
+    return error instanceof NonRetryableProviderError &&
+        error.status === 400 &&
+        /thinking/i.test(error.message);
+}
+
+function extractGeminiText(data: any): string {
+    const parts = data?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return '';
+    return parts
+        .filter((part: any) => part && !part.thought && typeof part.text === 'string')
+        .map((part: any) => part.text)
+        .join('')
+        .trim();
+}
+
 function normalizeMaxParallelChunks(value: string | number | undefined): number {
     const parsed = typeof value === 'number' ? value : Number.parseInt(String(value ?? ''), 10);
     if (!Number.isFinite(parsed)) {
@@ -1400,9 +1469,9 @@ async function translateWithGemini(text: string, targetLang: string): Promise<{ 
     }
 
     const langName = getTranslationLanguageName(targetLang);
-
-    const data = await postJsonProvider(
-        getGeminiGenerateContentUrl(geminiModel),
+    const model = normalizeGeminiModelName(geminiModel);
+    const send = (includeThinking: boolean) => postJsonProvider(
+        getGeminiGenerateContentUrl(model),
         {
             contents: [
                 {
@@ -1413,23 +1482,27 @@ async function translateWithGemini(text: string, targetLang: string): Promise<{ 
                     ]
                 }
             ],
-            generationConfig: {
-                temperature: geminiTemperature,
-                maxOutputTokens: Math.max(text.length * 3, 2048)
-            }
+            generationConfig: buildGeminiGenerationConfig(text, model, includeThinking)
         },
         getGeminiHeaders(geminiApiKey),
         'Gemini',
         { preferCosmos: true }
     );
 
+    let data: any;
+    try {
+        data = await send(true);
+    } catch (error) {
+        if (!resolveGeminiThinkingLevel(model) || !isGeminiThinkingRejection(error)) throw error;
+        warn(`Gemini model ${model} rejected thinking level ${geminiThinkingLevel}, retrying with its default`);
+        data = await send(false);
+    }
+
     recordApiUsage(extractGeminiUsage(data));
 
-    if (data.candidates && data.candidates.length > 0) {
-        const translation = data.candidates[0]?.content?.parts?.[0]?.text?.trim();
-        if (translation) {
-            return { translation };
-        }
+    const translation = extractGeminiText(data);
+    if (translation) {
+        return { translation };
     }
 
     throw new Error('Invalid response from Gemini API');
