@@ -130,7 +130,7 @@ function buildSongContextNote(): string {
     const song = activeSongContext.artist
         ? `"${activeSongContext.title}" by ${activeSongContext.artist}`
         : `"${activeSongContext.title}"`;
-    return ` The lyrics are from the song ${song}. Use this only as context, for example to recognize names, characters and references, and keep names as names. Do not translate or output the title or artist.`;
+    return ` The lyrics are from the song ${song}. Use this only as context, for example to recognize names, characters and references, and keep names as names. Do not translate or output the title or artist, and never output lyrics of the song that are not in the given text.`;
 }
 
 export function normalizeTranslationInstructions(value: string | undefined): string {
@@ -149,7 +149,7 @@ function buildUserInstructionsNote(): string {
 }
 
 function buildLyricsTranslationInstruction(langName: string): string {
-    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}${buildUserInstructionsNote()}`;
+    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Translate only the text you are given, even if it is a single word, and never add lines or lyrics that are not in it. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}${buildUserInstructionsNote()}`;
 }
 
 function recordApiUsage(usage: { input?: number; output?: number; total?: number } | null | undefined): void {
@@ -424,6 +424,30 @@ function looksLikeMarkerDebris(text: string): boolean {
     return false;
 }
 
+const INTERJECTION_TOKEN_RE = /^(?:o+h+|o{2,}h*|a+h+|a{2,}h*|u+h+|uh|h?m{2,}|hm+|e+h+|wh?o+a+h?|wo{2,}h*|woh+|ay{2,}|ha(?:ha)+|la|na|da|doo)$/;
+
+export function isInterjectionLine(text: string): boolean {
+    const tokens = (text || '')
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[\u200B\u2060\uFEFF]/g, ' ')
+        .replace(/[\s,.!?¡¿…~'"“”‘’()\[\]\-–—:;*]+/g, ' ')
+        .trim()
+        .split(' ')
+        .filter(Boolean);
+    return tokens.length > 0 && tokens.every(token => INTERJECTION_TOKEN_RE.test(token));
+}
+
+const WIDE_SCRIPT_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\u1100-\u11FF]/;
+
+export function isRunawayTranslation(source: string, translated: string): boolean {
+    const sourceLength = (source || '').trim().length;
+    const translatedLength = (translated || '').trim().length;
+    if (!sourceLength || !translatedLength) return false;
+    const factor = WIDE_SCRIPT_RE.test(source) ? 12 : 6;
+    return translatedLength > Math.max(120, sourceLength * factor);
+}
+
 function shouldInvalidateTrackCacheForMixedContent(
     sourceLines: string[],
     cachedTranslatedLines: string[],
@@ -441,7 +465,7 @@ function shouldInvalidateTrackCacheForMixedContent(
         const translatedLine = normalizeSourceLineForFingerprint(cachedTranslatedLines[i] || '');
         const rawTranslated = cachedTranslatedLines[i] || '';
 
-        if (looksLikeMarkerDebris(rawTranslated)) {
+        if (looksLikeMarkerDebris(rawTranslated) || isRunawayTranslation(sourceLines[i], rawTranslated)) {
             suspiciousDebris++;
         }
 
@@ -602,6 +626,51 @@ function isProviderOverloadError(err: unknown): boolean {
     if (err instanceof NonRetryableProviderError) return false;
     const message = err instanceof Error ? err.message : String(err || '');
     return /API error: (5\d\d|429)\b/.test(message);
+}
+
+type ProviderFailureListener = (message: string) => void;
+let providerFailureListener: ProviderFailureListener | null = null;
+
+export function onProviderFailure(listener: ProviderFailureListener | null): void {
+    providerFailureListener = listener;
+}
+
+const PROVIDER_STATUS_REASONS: Record<number, string> = {
+    400: 'bad request',
+    401: 'unauthorized',
+    403: 'forbidden',
+    404: 'model not found',
+    408: 'request timeout',
+    429: 'too many requests',
+    500: 'server error',
+    502: 'bad gateway',
+    503: 'high demand',
+    504: 'gateway timeout'
+};
+
+export function describeProviderFailure(error: unknown): string | null {
+    const message = error instanceof Error ? error.message : String(error || '');
+    const http = message.match(/^(.+?) (?:batch )?API error: (\d{3})\b/);
+    if (http) {
+        const status = Number.parseInt(http[2], 10);
+        const reason = /high demand|overloaded/i.test(message)
+            ? 'high demand'
+            : /quota|billing/i.test(message)
+                ? 'quota exceeded'
+                : PROVIDER_STATUS_REASONS[status] || (status >= 500 ? 'server error' : 'request rejected');
+        return `${http[1]} is answering ${status} "${reason}"`;
+    }
+    const timeout = message.match(/^(.+?) request timed out/);
+    if (timeout) return `${timeout[1]} timed out`;
+    return null;
+}
+
+function reportProviderFailure(error: unknown): void {
+    const description = describeProviderFailure(error);
+    if (!description || !providerFailureListener) return;
+    try {
+        providerFailureListener(description);
+    } catch {}
 }
 
 function createProviderHttpError(providerName: string, status: number, errorText: string): Error {
@@ -1131,7 +1200,7 @@ function getCachedTranslation(text: string, targetLang: string): string | null {
                 return null;
             }
 
-            if (looksLikeMarkerDebris(normalized)) {
+            if (looksLikeMarkerDebris(normalized) || isRunawayTranslation(text, normalized) || (isInterjectionLine(text) && normalized !== text)) {
                 delete cache[key];
                 storage.setJSON('translation-cache', cache);
                 return null;
@@ -1159,7 +1228,7 @@ function getCachedTranslation(text: string, targetLang: string): string | null {
 function setCacheEntry(cache: TranslationCache, text: string, targetLang: string, translation: string, api?: string): void {
     const key = `${targetLang}:${text}`;
     const normalizedTranslation = normalizeTranslatedLine(translation || '');
-    if (normalizedTranslation === text && shouldInvalidateIdentityTranslation(text, targetLang)) {
+    if (isRunawayTranslation(text, normalizedTranslation) || (normalizedTranslation === text && shouldInvalidateIdentityTranslation(text, targetLang))) {
         delete cache[key];
         return;
     }
@@ -2332,6 +2401,15 @@ async function translateMixedSourceChunks(
 }
 
 export async function translateText(text: string, targetLang: string, sourceLang?: string): Promise<TranslationResult> {
+    if (isInterjectionLine(text)) {
+        return {
+            originalText: text,
+            translatedText: text,
+            targetLanguage: targetLang,
+            wasTranslated: false
+        };
+    }
+
     const cached = getCachedTranslation(text, targetLang);
     if (cached) {
         return {
@@ -2422,6 +2500,9 @@ export async function translateText(text: string, targetLang: string, sourceLang
 
     try {
         const result = await primaryApi();
+        if (!hasInternalBatchMarkers(text) && isRunawayTranslation(text, result.translation)) {
+            throw new Error(`Provider returned ${result.translation.length} characters for a ${text.trim().length}-character line`);
+        }
 
         cacheTranslation(text, targetLang, result.translation, preferredApi);
         return {
@@ -2447,6 +2528,9 @@ export async function translateText(text: string, targetLang: string, sourceLang
         for (const fallbackApi of fallbackApis) {
             try {
                 const result = await fallbackApi.fn();
+                if (!hasInternalBatchMarkers(text) && isRunawayTranslation(text, result.translation)) {
+                    throw new Error(`Fallback returned ${result.translation.length} characters for a ${text.trim().length}-character line`);
+                }
 
                 cacheTranslation(text, targetLang, result.translation, fallbackApi.name);
                 return {
@@ -2630,7 +2714,7 @@ async function translateLyricsInner(
     const lineCacheSnapshot = storage.getJSON<TranslationCache>('translation-cache', {});
 
     lines.forEach((line, index) => {
-        if (!line.trim()) {
+        if (!line.trim() || isInterjectionLine(line)) {
             cachedResults.set(index, {
                 originalText: line,
                 translatedText: line,
@@ -2805,7 +2889,9 @@ async function translateLyricsInner(
 
             const sourceIsNonLatin = sourceHasNonLatinScript(item.text);
             const targetWantsLatin = targetLangIsLatinScript(targetLang);
+            const runawayOutput = isRunawayTranslation(item.text, finalTranslation);
             const suspiciousOutput =
+                runawayOutput ||
                 looksLikeMarkerDebris(finalTranslation) ||
                 (sourceIsNonLatin && targetWantsLatin && finalTranslation === item.text);
 
@@ -2814,13 +2900,14 @@ async function translateLyricsInner(
                     const lineSourceLang = getLineSourceLangHint(item.text, targetLang, detectedSourceLang, hasMixedSourceLanguages);
                     const direct = await retryWithBackoff(() => translateText(item.text, targetLang, lineSourceLang), 1);
                     const directNormalized = normalizeTranslatedLine(direct.translatedText || '');
-                    if (directNormalized && !looksLikeMarkerDebris(directNormalized) && directNormalized !== item.text) {
+                    if (directNormalized && !looksLikeMarkerDebris(directNormalized) && !isRunawayTranslation(item.text, directNormalized)) {
                         finalTranslation = directNormalized;
-                    } else if (directNormalized && !looksLikeMarkerDebris(directNormalized)) {
-                        finalTranslation = directNormalized;
+                    } else if (runawayOutput) {
+                        finalTranslation = item.text;
                     }
                 } catch (directError) {
                     warn('Direct re-translation failed for suspicious line:', item.index, directError);
+                    if (runawayOutput) finalTranslation = item.text;
                 }
             }
 
@@ -2847,6 +2934,7 @@ async function translateLyricsInner(
         storage.setJSON('translation-cache', repairCache);
     } catch (error) {
         logError('Batch translation failed (fallback disabled to prevent rate limits):', error);
+        reportProviderFailure(error);
 
         for (const item of uncachedLines) {
             cachedResults.set(item.index, {

@@ -7,7 +7,7 @@ import { normalizeHotkey } from './hotkeys';
 import { Icons } from './icons';
 import { storage } from './storage';
 import type { TranslationResult } from './translator';
-import { translateLyrics, isOffline, getCacheStats, fetchWordBreakdown, getCachedWordBreakdown, providerSupportsWordBreakdown, SUPPORTED_LANGUAGES, forgetCachedTranslations } from './translator';
+import { translateLyrics, isOffline, getCacheStats, fetchWordBreakdown, getCachedWordBreakdown, providerSupportsWordBreakdown, SUPPORTED_LANGUAGES, forgetCachedTranslations, onProviderFailure } from './translator';
 import { getCurrentTrackUri, getTrackCache } from './trackCache';
 import {
     enableOverlay,
@@ -53,6 +53,8 @@ import { fetchLyricsFromAPI, clearLyricsCache, hasLocalLyricsChanged, LyricLineD
 import { cleanLyricText, lineOwnText, normalizeLyricMatchKey } from './text';
 import { areRomanizedRowsShown, isSpicyRomanizationToggledOn, spicyRomanizationDisplay, supportsRomanizedRows, usesGroupedViewControls } from './spicyLyrics';
 import { getUserTranslations, applyUserTranslations, coversAllLines, findUnlinkedLines } from './userTranslations';
+
+onProviderFailure(message => notify({ kind: 'error', key: 'slt-provider-error', title: message }));
 
 let viewControlsObserver: MutationObserver | null = null;
 let lyricsObserver: MutationObserver | null = null;

@@ -46,7 +46,9 @@ const MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 const RETIRED_OPENAI_MODELS = new Set(['gpt-4o', 'gpt-4', 'gpt-4-turbo', 'gpt-3.5-turbo']);
 const RETIRED_GEMINI_MODELS = new Set(['gemini-3.1-flash-lite-preview', 'gemini-3-pro-preview']);
 
-const GEMINI_EXCLUDED = /(image|tts|live|transcribe|embedding|audio|robotics|computer-use|aqa)/;
+const GEMINI_EXCLUDED = /(image|tts|live|transcribe|embedding|audio|robotics|computer-use|aqa|nano-banana|customtools)/;
+const OUTDATED_OPENAI = /^(gpt-3|gpt-4|o\d|gpt-5(\.[0-3])?(-|$)|gpt-live)|healthcare/;
+const OUTDATED_GEMINI = /^gemini-3-/;
 const OPENAI_INCLUDED = /^(gpt-|o\d|chatgpt-)/;
 const OPENAI_EXCLUDED = /(audio|realtime|tts|transcribe|image|search|embedding|instruct|codex|cyber|computer-use|moderation|daybreak|rosalind|-\d{4}-\d{2}-\d{2}$)/;
 const GROK_EXCLUDED = /(image|imagine|video|build|multi-agent)/;
@@ -62,6 +64,12 @@ class ModelCatalogHttpError extends Error {
         super(`Model list request failed: ${status}`);
         this.name = 'ModelCatalogHttpError';
     }
+}
+
+export function isOutdatedModel(provider: ModelProvider, id: string): boolean {
+    if (provider === 'openai') return OUTDATED_OPENAI.test(id);
+    if (provider === 'gemini') return OUTDATED_GEMINI.test(id) || GEMINI_EXCLUDED.test(id) || mapRetiredGeminiModel(id) !== null;
+    return false;
 }
 
 function mapRetiredGeminiModel(id: string): string | null {
@@ -108,7 +116,8 @@ function fallbackLabel(provider: ModelProvider, id: string): string {
 }
 
 export function getModelOptions(provider: ModelProvider, selected?: string | null): ModelOption[] {
-    const options = [...(readCache(provider)?.models ?? FALLBACK_MODEL_OPTIONS[provider])];
+    const options = (readCache(provider)?.models ?? FALLBACK_MODEL_OPTIONS[provider])
+        .filter(option => !isOutdatedModel(provider, option.value));
     const required = [selected ? resolveModelId(provider, selected) : '', DEFAULT_MODELS[provider]];
     for (const id of required) {
         if (id && !options.some(option => option.value === id)) {
@@ -220,6 +229,19 @@ async function fetchModelList(provider: ModelProvider, apiKey: string): Promise<
     }
 }
 
+function rejectedKey(provider: ModelProvider): string {
+    return `model-catalog-rejected-${provider}`;
+}
+
+function isKeyRejected(provider: ModelProvider, keyHash: string, now: number = Date.now()): boolean {
+    try {
+        const parsed = JSON.parse(storage.get(rejectedKey(provider)) || 'null');
+        return Boolean(parsed && parsed.keyHash === keyHash && now - parsed.at < CATALOG_TTL_MS);
+    } catch {
+        return false;
+    }
+}
+
 const inflight = new Map<ModelProvider, Promise<ModelOption[] | null>>();
 
 export function refreshModelCatalog(
@@ -230,6 +252,8 @@ export function refreshModelCatalog(
     const key = (apiKey || '').trim();
     if (!key) return Promise.resolve(null);
     if (!options.force && isModelCatalogFresh(provider, key)) return Promise.resolve(null);
+    const keyHash = hashApiKey(key);
+    if (!options.force && isKeyRejected(provider, keyHash)) return Promise.resolve(null);
 
     const pending = inflight.get(provider);
     if (pending) return pending;
@@ -237,10 +261,16 @@ export function refreshModelCatalog(
     const request = fetchModelList(provider, key)
         .then(models => {
             if (models.length === 0) return null;
-            storage.set(cacheKey(provider), JSON.stringify({ keyHash: hashApiKey(key), fetchedAt: Date.now(), models }));
+            storage.set(cacheKey(provider), JSON.stringify({ keyHash, fetchedAt: Date.now(), models }));
+            storage.remove(rejectedKey(provider));
             return models;
         })
         .catch(err => {
+            if (err instanceof ModelCatalogHttpError && (err.status === 400 || err.status === 401 || err.status === 403)) {
+                storage.set(rejectedKey(provider), JSON.stringify({ keyHash, at: Date.now() }));
+                warn(`The ${provider} API key was rejected (${err.status}), so its model list will not be fetched again until the key changes`);
+                return null;
+            }
             warn(`Could not refresh ${provider} model list:`, err);
             return null;
         })

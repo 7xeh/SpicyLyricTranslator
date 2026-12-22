@@ -169,3 +169,33 @@ test('new model ids pass through while retired ones map to a working model', () 
     assert.equal(resolveModelId('anthropic', ''), 'claude-haiku-4-5');
     assert.equal(resolveModelId('grok', 'grok 4.7; drop'), 'grok-4.5');
 });
+
+test('old model generations are hidden from the dropdowns, even from a cached list', () => {
+    storageMap.clear();
+    const ids = (list: string[]) => list.map(value => ({ value, text: value }));
+    storageMap.set('spicy-lyric-translator:model-catalog-openai', JSON.stringify({ keyHash: 'x', fetchedAt: Date.now(), models: ids(['gpt-6.2-sol', 'gpt-6.2-sol-healthcare', 'gpt-5.5', 'gpt-5.2', 'gpt-5', 'gpt-4.1', 'gpt-4o', 'o3', 'gpt-live-1']) }));
+    storageMap.set('spicy-lyric-translator:model-catalog-gemini', JSON.stringify({ keyHash: 'x', fetchedAt: Date.now(), models: ids(['gemini-4-helium', 'gemini-3.5-flash', 'gemini-3.1-flash-lite-preview', 'gemini-3-flash-preview', 'gemini-3.1-pro-preview-customtools', 'gemini-nano-banana-3', 'gemini-2.5-flash']) }));
+
+    const openai = getModelOptions('openai').map(option => option.value);
+    const gemini = getModelOptions('gemini', 'gemini-4-helium').map(option => option.value);
+
+    assert.deepEqual(openai, ['gpt-6.2-sol', 'gpt-5.5', 'gpt-4o-mini']);
+    assert.deepEqual(gemini, ['gemini-4-helium', 'gemini-3.5-flash', 'gemini-3.1-flash-lite']);
+});
+
+test('a rejected key is not sent again on every settings open', async () => {
+    storageMap.clear();
+    const calls: FetchCall[] = [];
+    mockFetch({ error: { message: 'Incorrect API key provided' } }, calls, 401);
+
+    await refreshModelCatalog('openai', 'sk-bad');
+    await refreshModelCatalog('openai', 'sk-bad');
+    await refreshModelCatalog('openai', 'sk-bad');
+    assert.equal(calls.length, 1);
+
+    await refreshModelCatalog('openai', 'sk-new');
+    assert.equal(calls.length, 2);
+
+    await refreshModelCatalog('openai', 'sk-bad', { force: true });
+    assert.equal(calls.length, 3);
+});

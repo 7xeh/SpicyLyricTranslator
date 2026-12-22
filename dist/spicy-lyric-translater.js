@@ -2653,7 +2653,9 @@ var SpicyLyricTranslater = (() => {
   var MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
   var RETIRED_OPENAI_MODELS = /* @__PURE__ */ new Set(["gpt-4o", "gpt-4", "gpt-4-turbo", "gpt-3.5-turbo"]);
   var RETIRED_GEMINI_MODELS = /* @__PURE__ */ new Set(["gemini-3.1-flash-lite-preview", "gemini-3-pro-preview"]);
-  var GEMINI_EXCLUDED = /(image|tts|live|transcribe|embedding|audio|robotics|computer-use|aqa)/;
+  var GEMINI_EXCLUDED = /(image|tts|live|transcribe|embedding|audio|robotics|computer-use|aqa|nano-banana|customtools)/;
+  var OUTDATED_OPENAI = /^(gpt-3|gpt-4|o\d|gpt-5(\.[0-3])?(-|$)|gpt-live)|healthcare/;
+  var OUTDATED_GEMINI = /^gemini-3-/;
   var OPENAI_INCLUDED = /^(gpt-|o\d|chatgpt-)/;
   var OPENAI_EXCLUDED = /(audio|realtime|tts|transcribe|image|search|embedding|instruct|codex|cyber|computer-use|moderation|daybreak|rosalind|-\d{4}-\d{2}-\d{2}$)/;
   var GROK_EXCLUDED = /(image|imagine|video|build|multi-agent)/;
@@ -2664,6 +2666,13 @@ var SpicyLyricTranslater = (() => {
       this.name = "ModelCatalogHttpError";
     }
   };
+  function isOutdatedModel(provider, id) {
+    if (provider === "openai")
+      return OUTDATED_OPENAI.test(id);
+    if (provider === "gemini")
+      return OUTDATED_GEMINI.test(id) || GEMINI_EXCLUDED.test(id) || mapRetiredGeminiModel(id) !== null;
+    return false;
+  }
   function mapRetiredGeminiModel(id) {
     if (!RETIRED_GEMINI_MODELS.has(id) && !/^gemini-[12][.-]/.test(id))
       return null;
@@ -2710,7 +2719,7 @@ var SpicyLyricTranslater = (() => {
     return FALLBACK_MODEL_OPTIONS[provider].find((option) => option.value === id)?.text || id;
   }
   function getModelOptions(provider, selected) {
-    const options = [...readCache(provider)?.models ?? FALLBACK_MODEL_OPTIONS[provider]];
+    const options = (readCache(provider)?.models ?? FALLBACK_MODEL_OPTIONS[provider]).filter((option) => !isOutdatedModel(provider, option.value));
     const required = [selected ? resolveModelId(provider, selected) : "", DEFAULT_MODELS[provider]];
     for (const id of required) {
       if (id && !options.some((option) => option.value === id)) {
@@ -2803,6 +2812,17 @@ var SpicyLyricTranslater = (() => {
         ));
     }
   }
+  function rejectedKey(provider) {
+    return `model-catalog-rejected-${provider}`;
+  }
+  function isKeyRejected(provider, keyHash, now = Date.now()) {
+    try {
+      const parsed = JSON.parse(storage.get(rejectedKey(provider)) || "null");
+      return Boolean(parsed && parsed.keyHash === keyHash && now - parsed.at < CATALOG_TTL_MS);
+    } catch {
+      return false;
+    }
+  }
   var inflight = /* @__PURE__ */ new Map();
   function refreshModelCatalog(provider, apiKey, options = {}) {
     const key = (apiKey || "").trim();
@@ -2810,15 +2830,24 @@ var SpicyLyricTranslater = (() => {
       return Promise.resolve(null);
     if (!options.force && isModelCatalogFresh(provider, key))
       return Promise.resolve(null);
+    const keyHash = hashApiKey(key);
+    if (!options.force && isKeyRejected(provider, keyHash))
+      return Promise.resolve(null);
     const pending = inflight.get(provider);
     if (pending)
       return pending;
     const request = fetchModelList(provider, key).then((models) => {
       if (models.length === 0)
         return null;
-      storage.set(cacheKey(provider), JSON.stringify({ keyHash: hashApiKey(key), fetchedAt: Date.now(), models }));
+      storage.set(cacheKey(provider), JSON.stringify({ keyHash, fetchedAt: Date.now(), models }));
+      storage.remove(rejectedKey(provider));
       return models;
     }).catch((err) => {
+      if (err instanceof ModelCatalogHttpError && (err.status === 400 || err.status === 401 || err.status === 403)) {
+        storage.set(rejectedKey(provider), JSON.stringify({ keyHash, at: Date.now() }));
+        warn(`The ${provider} API key was rejected (${err.status}), so its model list will not be fetched again until the key changes`);
+        return null;
+      }
       warn(`Could not refresh ${provider} model list:`, err);
       return null;
     }).finally(() => {
@@ -2893,7 +2922,7 @@ var SpicyLyricTranslater = (() => {
     if (!activeSongContext)
       return "";
     const song = activeSongContext.artist ? `"${activeSongContext.title}" by ${activeSongContext.artist}` : `"${activeSongContext.title}"`;
-    return ` The lyrics are from the song ${song}. Use this only as context, for example to recognize names, characters and references, and keep names as names. Do not translate or output the title or artist.`;
+    return ` The lyrics are from the song ${song}. Use this only as context, for example to recognize names, characters and references, and keep names as names. Do not translate or output the title or artist, and never output lyrics of the song that are not in the given text.`;
   }
   function normalizeTranslationInstructions(value) {
     return (value || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B-\u001F\u007F]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_TRANSLATION_INSTRUCTIONS_LENGTH).trim();
@@ -2906,7 +2935,7 @@ Extra instructions from the listener. Follow them for word choice, tone and styl
 ${translationInstructions}`;
   }
   function buildLyricsTranslationInstruction(langName) {
-    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}${buildUserInstructionsNote()}`;
+    return `You are a song lyrics translator. Translate the given lyrics to ${langName}. Output ONLY the translated text, nothing else. Translate only the text you are given, even if it is a single word, and never add lines or lyrics that are not in it. Preserve line breaks. Keep the poetic feel and rhythm where possible.${buildSongContextNote()}${buildUserInstructionsNote()}`;
   }
   function recordApiUsage(usage) {
     if (!activeMetricsSession)
@@ -3149,6 +3178,20 @@ ${translationInstructions}`;
       return true;
     return false;
   }
+  var INTERJECTION_TOKEN_RE = /^(?:o+h+|o{2,}h*|a+h+|a{2,}h*|u+h+|uh|h?m{2,}|hm+|e+h+|wh?o+a+h?|wo{2,}h*|woh+|ay{2,}|ha(?:ha)+|la|na|da|doo)$/;
+  function isInterjectionLine(text3) {
+    const tokens = (text3 || "").normalize("NFKC").toLowerCase().replace(/[\u200B\u2060\uFEFF]/g, " ").replace(/[\s,.!?¡¿…~'"“”‘’()\[\]\-–—:;*]+/g, " ").trim().split(" ").filter(Boolean);
+    return tokens.length > 0 && tokens.every((token) => INTERJECTION_TOKEN_RE.test(token));
+  }
+  var WIDE_SCRIPT_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\u1100-\u11FF]/;
+  function isRunawayTranslation(source, translated) {
+    const sourceLength = (source || "").trim().length;
+    const translatedLength = (translated || "").trim().length;
+    if (!sourceLength || !translatedLength)
+      return false;
+    const factor = WIDE_SCRIPT_RE.test(source) ? 12 : 6;
+    return translatedLength > Math.max(120, sourceLength * factor);
+  }
   function shouldInvalidateTrackCacheForMixedContent(sourceLines, cachedTranslatedLines, targetLang) {
     if (sourceLines.length === 0 || cachedTranslatedLines.length !== sourceLines.length) {
       return true;
@@ -3159,7 +3202,7 @@ ${translationInstructions}`;
       const sourceLine = normalizeSourceLineForFingerprint(sourceLines[i]);
       const translatedLine = normalizeSourceLineForFingerprint(cachedTranslatedLines[i] || "");
       const rawTranslated = cachedTranslatedLines[i] || "";
-      if (looksLikeMarkerDebris(rawTranslated)) {
+      if (looksLikeMarkerDebris(rawTranslated) || isRunawayTranslation(sourceLines[i], rawTranslated)) {
         suspiciousDebris++;
       }
       if (!sourceLine || sourceLine.length < 3) {
@@ -3269,6 +3312,44 @@ ${translationInstructions}`;
       return false;
     const message = err instanceof Error ? err.message : String(err || "");
     return /API error: (5\d\d|429)\b/.test(message);
+  }
+  var providerFailureListener = null;
+  function onProviderFailure(listener) {
+    providerFailureListener = listener;
+  }
+  var PROVIDER_STATUS_REASONS = {
+    400: "bad request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "model not found",
+    408: "request timeout",
+    429: "too many requests",
+    500: "server error",
+    502: "bad gateway",
+    503: "high demand",
+    504: "gateway timeout"
+  };
+  function describeProviderFailure(error2) {
+    const message = error2 instanceof Error ? error2.message : String(error2 || "");
+    const http = message.match(/^(.+?) (?:batch )?API error: (\d{3})\b/);
+    if (http) {
+      const status = Number.parseInt(http[2], 10);
+      const reason = /high demand|overloaded/i.test(message) ? "high demand" : /quota|billing/i.test(message) ? "quota exceeded" : PROVIDER_STATUS_REASONS[status] || (status >= 500 ? "server error" : "request rejected");
+      return `${http[1]} is answering ${status} "${reason}"`;
+    }
+    const timeout = message.match(/^(.+?) request timed out/);
+    if (timeout)
+      return `${timeout[1]} timed out`;
+    return null;
+  }
+  function reportProviderFailure(error2) {
+    const description = describeProviderFailure(error2);
+    if (!description || !providerFailureListener)
+      return;
+    try {
+      providerFailureListener(description);
+    } catch {
+    }
   }
   function createProviderHttpError(providerName2, status, errorText) {
     const message = `${providerName2} API error: ${status}${errorText ? ` ${sanitizeProviderErrorText(errorText).slice(0, 240)}` : ""}`;
@@ -3722,7 +3803,7 @@ ${translationInstructions}`;
           storage_default.setJSON("translation-cache", cache);
           return null;
         }
-        if (looksLikeMarkerDebris(normalized)) {
+        if (looksLikeMarkerDebris(normalized) || isRunawayTranslation(text3, normalized) || isInterjectionLine(text3) && normalized !== text3) {
           delete cache[key];
           storage_default.setJSON("translation-cache", cache);
           return null;
@@ -3745,7 +3826,7 @@ ${translationInstructions}`;
   function setCacheEntry(cache, text3, targetLang, translation, api) {
     const key = `${targetLang}:${text3}`;
     const normalizedTranslation = normalizeTranslatedLine(translation || "");
-    if (normalizedTranslation === text3 && shouldInvalidateIdentityTranslation(text3, targetLang)) {
+    if (isRunawayTranslation(text3, normalizedTranslation) || normalizedTranslation === text3 && shouldInvalidateIdentityTranslation(text3, targetLang)) {
       delete cache[key];
       return;
     }
@@ -4703,6 +4784,14 @@ ${text3}`
     };
   }
   async function translateText(text3, targetLang, sourceLang) {
+    if (isInterjectionLine(text3)) {
+      return {
+        originalText: text3,
+        translatedText: text3,
+        targetLanguage: targetLang,
+        wasTranslated: false
+      };
+    }
     const cached = getCachedTranslation(text3, targetLang);
     if (cached) {
       return {
@@ -4782,6 +4871,9 @@ ${text3}`
     }
     try {
       const result = await primaryApi();
+      if (!hasInternalBatchMarkers(text3) && isRunawayTranslation(text3, result.translation)) {
+        throw new Error(`Provider returned ${result.translation.length} characters for a ${text3.trim().length}-character line`);
+      }
       cacheTranslation(text3, targetLang, result.translation, preferredApi);
       return {
         originalText: text3,
@@ -4805,6 +4897,9 @@ ${text3}`
       for (const fallbackApi of fallbackApis) {
         try {
           const result = await fallbackApi.fn();
+          if (!hasInternalBatchMarkers(text3) && isRunawayTranslation(text3, result.translation)) {
+            throw new Error(`Fallback returned ${result.translation.length} characters for a ${text3.trim().length}-character line`);
+          }
           cacheTranslation(text3, targetLang, result.translation, fallbackApi.name);
           return {
             originalText: text3,
@@ -4970,7 +5065,7 @@ ${text3}`
     const uncachedLines = [];
     const lineCacheSnapshot = storage_default.getJSON("translation-cache", {});
     lines.forEach((line, index) => {
-      if (!line.trim()) {
+      if (!line.trim() || isInterjectionLine(line)) {
         cachedResults.set(index, {
           originalText: line,
           translatedText: line,
@@ -5128,19 +5223,22 @@ ${text3}`
         const sourceAndTargetMatch = isSameLanguage(detectedLang, targetLang);
         const sourceIsNonLatin = sourceHasNonLatinScript(item.text);
         const targetWantsLatin = targetLangIsLatinScript(targetLang);
-        const suspiciousOutput = looksLikeMarkerDebris(finalTranslation) || sourceIsNonLatin && targetWantsLatin && finalTranslation === item.text;
+        const runawayOutput = isRunawayTranslation(item.text, finalTranslation);
+        const suspiciousOutput = runawayOutput || looksLikeMarkerDebris(finalTranslation) || sourceIsNonLatin && targetWantsLatin && finalTranslation === item.text;
         if (suspiciousOutput) {
           try {
             const lineSourceLang = getLineSourceLangHint(item.text, targetLang, detectedSourceLang, hasMixedSourceLanguages);
             const direct = await retryWithBackoff(() => translateText(item.text, targetLang, lineSourceLang), 1);
             const directNormalized = normalizeTranslatedLine(direct.translatedText || "");
-            if (directNormalized && !looksLikeMarkerDebris(directNormalized) && directNormalized !== item.text) {
+            if (directNormalized && !looksLikeMarkerDebris(directNormalized) && !isRunawayTranslation(item.text, directNormalized)) {
               finalTranslation = directNormalized;
-            } else if (directNormalized && !looksLikeMarkerDebris(directNormalized)) {
-              finalTranslation = directNormalized;
+            } else if (runawayOutput) {
+              finalTranslation = item.text;
             }
           } catch (directError) {
             warn("Direct re-translation failed for suspicious line:", item.index, directError);
+            if (runawayOutput)
+              finalTranslation = item.text;
           }
         }
         const latinLineInMixedScriptTrack = targetWantsLatin && hasConfidentNonTargetLine && !sourceIsNonLatin;
@@ -5163,6 +5261,7 @@ ${text3}`
       storage_default.setJSON("translation-cache", repairCache);
     } catch (error2) {
       error("Batch translation failed (fallback disabled to prevent rate limits):", error2);
+      reportProviderFailure(error2);
       for (const item of uncachedLines) {
         cachedResults.set(item.index, {
           originalText: item.text,
@@ -13089,7 +13188,7 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
   }
   var LOADER_METADATA = getLoaderMetadata();
   var IS_LOADER_MODE = LOADER_METADATA?.IsLoader === true;
-  var CURRENT_VERSION = LOADER_METADATA?.LoadedVersion || (true ? "2.3.2" : "0.0.0");
+  var CURRENT_VERSION = LOADER_METADATA?.LoadedVersion || (true ? "2.3.3" : "0.0.0");
   var LOADED_HASH = typeof LOADER_METADATA?.ContentHash === "string" ? LOADER_METADATA.ContentHash : "";
   var GITHUB_REPO = "7xeh/SpicyLyricTranslator";
   var GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases`;
@@ -13157,7 +13256,7 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
     return LOADED_HASH ? LOADED_HASH.substring(0, length) : "";
   }
   function getBuildHash() {
-    return !"2a0154a3aa0e8b92b6064f66fd4689e85d3ad4e2ccfcc3f752531ec0bc783761".startsWith("SLT_BUILD_HASH_PLACEHOLDER") ? "2a0154a3aa0e8b92b6064f66fd4689e85d3ad4e2ccfcc3f752531ec0bc783761" : "";
+    return !"575aa3508e6929d519dae5548f93db24091244c40529756f681ead07d9fbc8a8".startsWith("SLT_BUILD_HASH_PLACEHOLDER") ? "575aa3508e6929d519dae5548f93db24091244c40529756f681ead07d9fbc8a8" : "";
   }
   function getDisplayHash() {
     if (LOADED_HASH)
@@ -16253,6 +16352,7 @@ body.SpicySidebarLyrics__Active .slt-qi-dot,
   }
 
   // src/utils/core.ts
+  onProviderFailure((message) => notify({ kind: "error", key: "slt-provider-error", title: message }));
   var lyricsObserver = null;
   var translateDebounceTimer = null;
   var rerenderDebounceTimer = null;

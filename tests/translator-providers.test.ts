@@ -1674,3 +1674,77 @@ test('without extra instructions the prompt has no listener note', async () => {
 
     assert.equal(prompts[0].includes('Extra instructions'), false);
 });
+
+const RUNAWAY_BLOCK = Array.from({ length: 40 }, (_, i) => `Fui deixado no canto e guardei os cacos ${i}`).join('\n');
+
+test('interjection-only lines are kept as-is and never sent to the provider', async () => {
+    useGeminiProvider();
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies, () => geminiResponse(RUNAWAY_BLOCK));
+
+    const single = await translateText('Oh', 'pt');
+    const results = await translateLyrics(['Oh', 'Ah, ah', 'Ooh-ooh, oh'], 'pt');
+
+    assert.equal(single.translatedText, 'Oh');
+    assert.deepEqual(results.map(r => r.translatedText), ['Oh', 'Ah, ah', 'Ooh-ooh, oh']);
+    assert.ok(results.every(r => !r.wasTranslated));
+    assert.equal(bodies.length, 0);
+});
+
+test('a reply far longer than its short line is rejected and falls back', async () => {
+    useGeminiProvider();
+    const urls: string[] = [];
+    (globalThis as any).fetch = async (url: string) => {
+        urls.push(String(url));
+        if (String(url).includes('generativelanguage')) return geminiResponse(RUNAWAY_BLOCK);
+        return jsonResponse([[['Você é', 'YOU ARE']], null, 'en']);
+    };
+
+    const result = await translateText('YOU ARE', 'pt', 'en');
+
+    assert.equal(result.translatedText, 'Você é');
+    assert.ok(urls.some(url => url.includes('generativelanguage')));
+    const { storage } = require('../src/utils/storage');
+    const cache = storage.getJSON('translation-cache', {});
+    assert.ok(Object.values(cache).every((entry: any) => entry.translation.length < 120));
+});
+
+test('a cached runaway line translation is dropped and translated again', async () => {
+    useGeminiProvider();
+    const { storage } = require('../src/utils/storage');
+    storage.setJSON('translation-cache', { 'pt:YOU ARE': { translation: RUNAWAY_BLOCK.replace(/\n/g, ' '), timestamp: Date.now() } });
+
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies, () => geminiResponse('Você é'));
+
+    const result = await translateText('YOU ARE', 'pt', 'en');
+
+    assert.equal(result.translatedText, 'Você é');
+    assert.equal(bodies.length, 1);
+});
+
+test('the lyrics prompt forbids adding lyrics that are not in the input', async () => {
+    useGeminiProvider();
+    const bodies: any[] = [];
+    captureGeminiBodies(bodies, () => geminiResponse('Você é'));
+
+    await translateText('YOU ARE', 'pt', 'en');
+
+    assert.match(bodies[0].contents[0].parts[0].text, /never add lines or lyrics that are not in it/);
+});
+
+test('a failed provider request reports a readable status message', async () => {
+    useGeminiProvider();
+    const { onProviderFailure, describeProviderFailure } = require('../src/utils/translator');
+    const messages: string[] = [];
+    onProviderFailure((message: string) => messages.push(message));
+    (globalThis as any).fetch = async () => jsonResponse({ error: { code: 503, message: 'This model is currently experiencing high demand.' } }, false, 503);
+
+    await translateLyrics(['I was left in the corner', 'And kept the pieces'], 'pt');
+    onProviderFailure(null);
+
+    assert.ok(messages.includes('Gemini is answering 503 "high demand"'));
+    assert.equal(describeProviderFailure(new Error('Gemini request timed out')), 'Gemini timed out');
+    assert.equal(describeProviderFailure(new Error('something else')), null);
+    assert.equal(describeProviderFailure(new Error('Gemini API error: 429 {"error":{"message":"You exceeded your current quota"}}')), 'Gemini is answering 429 "quota exceeded"');
+});
