@@ -4,7 +4,7 @@
     const VERSION_API_URL = `https://${API_HOST}/apps/spicylyrictranslate/api/version.php`;
     const GITHUB_REPO = '7xeh/SpicyLyricTranslator';
     const GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-    const ISSUES_URL = 'https://github.com/7xeh/SpicyLyricTranslate/issues';
+    const DISCORD_URL = 'https://discord.gg/fXK34DeDW5';
     const BUNDLE_NAME = 'spicy-lyric-translater.js';
     const ALLOWED_DOWNLOAD_HOSTS = [API_HOST, 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'];
     const STORAGE_PREFIX = 'spicy-lyric-translater:';
@@ -387,7 +387,7 @@
             const status = h('div', { class: 'slt-ld-status', 'aria-live': 'polite', hidden: !retry }, ringFill, statusText);
             const help = h('p', { class: 'slt-ld-text' });
             help.append('Still stuck? Ask on ');
-            help.append(h('a', { href: ISSUES_URL, target: '_blank', rel: 'noopener noreferrer', text: 'GitHub Issues' }));
+            help.append(h('a', { href: DISCORD_URL, target: '_blank', rel: 'noopener noreferrer', text: 'Discord' }));
             help.append('.');
 
             const tryBtn = h('button', { class: 'slt-ld-btn slt-ld-primary', type: 'button', text: 'Try again' });

@@ -4,11 +4,14 @@ Copyright (C) 2025-2026 7xeh (https://7xeh.dev). All rights reserved.
 This software is published as source-available under the terms below.
 It is NOT open source under the OSI definition, and it is NOT free
 software under the FSF definition. Being able to read the code does
-not give you the right to republish it.
+not give you the right to republish it. The Software is written and
+maintained solely by the Licensor. It is not a community project and
+does not accept contributions.
 
-By copying, modifying, running, or contributing to the Software, or
-by using the Licensor Services, you agree to this license. If you do
-not agree, you have no permission to do any of those things.
+By copying, modifying, or running the Software, sending Feedback
+about it, or using the Licensor Services, you agree to this license.
+If you do not agree, you have no permission to do any of those
+things.
 
 ================================================================
 1. DEFINITIONS
@@ -82,25 +85,26 @@ non-sublicensable, revocable, royalty-free permission to:
       You own or control. A modified copy may not be shared with
       anyone, including friends, servers, or communities.
 
-  (d) Fork the Official Repository, including through GitHub's fork
-      feature, solely to prepare and submit pull requests or patches
-      to the Official Repository. A public fork is allowed only while
-      it is used for that purpose, and only if:
-        - it stays a GitHub fork linked to the Official Repository,
-          and is not re-uploaded as a standalone repository;
-        - it keeps this license and all notices unchanged;
-        - it publishes no releases, packages, or built bundles;
-        - it does not carry the "spicetify-extensions" topic or any
-          other tag, manifest change, or metadata whose purpose or
-          effect is to list it on the Spicetify Marketplace or any
-          other catalog;
-        - it is not promoted, linked, or offered to others as a
-          version of the Software to install.
+  (d) Keep a fork of the Official Repository made through GitHub's
+      fork feature, only to the extent GitHub's Terms of Service
+      require the Licensor to allow it, and only to view the Software
+      on GitHub. Such a fork must:
+        - keep this license and all notices unchanged;
+        - receive no changes, and publish no releases, packages, or
+          built bundles;
+        - carry no "spicetify-extensions" topic or any other tag,
+          manifest change, or metadata whose purpose or effect is to
+          list it on the Spicetify Marketplace or any other catalog;
+        - not be promoted, linked, or offered to others as a version
+          of the Software to install.
+      A fork that breaks any of these terms is unauthorized
+      Distribution under Section 3(a).
 
-  (e) Quote short excerpts of the source code in bug reports, issues,
-      code reviews, security disclosures, tutorials, and commentary,
-      with attribution to the Licensor and a link to the Official
-      Repository, limited to what that purpose needs.
+  (e) Quote short excerpts of the source code in bug reports and
+      security disclosures sent to the Licensor, and in tutorials,
+      reviews, and commentary, with attribution to the Licensor and a
+      link to the Official Repository, limited to what that purpose
+      needs.
 
   (f) Link to Official Channels, and publish guides, videos, reviews,
       and screenshots that show the Software in use or explain how to
@@ -160,8 +164,7 @@ Without the Licensor's prior written permission, You may not:
       machine learning or AI system, or prompt an AI system with the
       Software to produce a work that replaces or competes with it.
       Using an AI assistant to help You understand the code for Your
-      own study, or to prepare a pull request to the Official
-      Repository, is allowed.
+      own study is allowed.
 
   (f) Remove, alter, or obscure this license, the copyright notice,
       attribution to the Licensor, version or build identifiers, or
@@ -187,42 +190,55 @@ Without the Licensor's prior written permission, You may not:
 Anything not expressly permitted in this license is prohibited.
 
 ================================================================
-4. CONTRIBUTIONS
+4. NO CONTRIBUTIONS AND FEEDBACK
 ================================================================
 
-  (a) "Contribution" means any pull request, patch, code, text,
-      translation, design, or other material You submit to the
-      Official Repository or the Licensor in connection with the
-      Software, including through issues, discussions, Discord, or
-      email.
+  (a) No contributions. The Software is written and maintained
+      solely by the Licensor, who makes every change personally. The
+      Licensor does not accept public contributions of any kind.
 
-  (b) You grant the Licensor a perpetual, irrevocable, worldwide,
-      royalty-free, fully paid, non-exclusive, transferable, and
-      sublicensable license to use, reproduce, modify, prepare
-      derivative works of, display, perform, distribute, and
-      relicense Your Contribution under any terms, including
-      proprietary and commercial terms.
+  (b) No pull requests or issues. Do not open pull requests, issues,
+      discussions, or patches against the Official Repository, and do
+      not send code to the Licensor for review or merging. The
+      Licensor may close, lock, hide, or delete any such submission
+      without reading it, and may disable those features entirely.
 
-  (c) You grant the Licensor and recipients of the Software a
-      perpetual, irrevocable, worldwide, royalty-free license under
+  (c) Reports. Report bugs, problems, and requests only through the
+      Licensor's official Discord server
+      (https://discord.gg/fXK34DeDW5) or https://7xeh.dev. The
+      Licensor decides whether and how to act on a report.
+
+  (d) Feedback. "Feedback" means any bug report, suggestion, idea,
+      translation, code, or other material You send to the Licensor
+      about the Software by any means, whether requested or not.
+      Sending Feedback does not make You a contributor, co-author, or
+      owner of any part of the Software. You grant the Licensor a
+      perpetual, irrevocable, worldwide, royalty-free, fully paid,
+      non-exclusive, transferable, and sublicensable license to use,
+      reproduce, modify, incorporate, and relicense Feedback in any
+      way and under any terms, without credit, compensation, or
+      confidentiality.
+
+  (e) Independent work. The Licensor may already be developing, or
+      may later develop on its own, features or changes similar to
+      Your Feedback. You waive any claim that the Licensor used Your
+      idea, code, or suggestion without permission.
+
+  (f) Patents. You grant the Licensor and recipients of the Software
+      a perpetual, irrevocable, worldwide, royalty-free license under
       any patent claims You own or control that are necessarily
-      infringed by Your Contribution, alone or combined with the
-      Software, to make, use, sell, offer for sale, import, and
-      otherwise transfer the Software.
+      infringed by Your Feedback, alone or combined with the Software,
+      to make, use, sell, offer for sale, import, and otherwise
+      transfer the Software.
 
-  (d) You represent that each Contribution is Your original work, or
-      that You have the right to submit it under these terms, and
-      that it does not knowingly infringe anyone's rights. If any
-      part of a Contribution comes from a third party or was
-      generated by an AI tool, You will say so in the submission.
+  (g) Your representations. You represent that You have the right to
+      send Your Feedback under these terms. To the extent permitted by
+      law, You waive, and agree not to assert, any moral rights in it
+      against the Licensor or its licensees.
 
-  (e) To the extent permitted by law, You waive, and agree not to
-      assert, any moral rights in Your Contribution against the
-      Licensor or its licensees.
-
-  (f) The Licensor has no obligation to accept, use, credit, or
-      maintain any Contribution. Contributing does not give You any
-      right to Distribute the Software or any Derivative.
+  (h) No obligation. The Licensor has no obligation to read, answer,
+      use, or credit any Feedback. Sending Feedback gives You no right
+      to Distribute the Software or any Derivative.
 
 ================================================================
 5. THIRD-PARTY SOFTWARE AND SERVICES
@@ -270,11 +286,12 @@ Anything not expressly permitted in this license is prohibited.
 
 Good-faith security research on Your own installation is allowed.
 Report vulnerabilities privately to the Licensor through
-https://7xeh.dev or the Official Repository's private security
-reporting, and allow reasonable time for a fix before public
-disclosure. This section does not permit testing against Licensor
-Services beyond the normal traffic of a single installed copy, or
-accessing accounts, tokens, or data that are not Yours.
+https://7xeh.dev or a direct message on the Licensor's official
+Discord server, never through public issues or posts, and allow
+reasonable time for a fix before public disclosure. This section does
+not permit testing against Licensor Services beyond the normal traffic
+of a single installed copy, or accessing accounts, tokens, or data
+that are not Yours.
 
 ================================================================
 7. TERMINATION
@@ -319,7 +336,7 @@ LICENSOR'S DISCRETION.
 ================================================================
 
   (a) TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE
-      LICENSOR OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+      LICENSOR BE LIABLE FOR ANY DIRECT, INDIRECT,
       INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR EXEMPLARY DAMAGES,
       INCLUDING LOSS OF DATA, ACCOUNT SUSPENSION, THIRD-PARTY API
       CHARGES, OR LOSS OF PROFITS, ARISING FROM OR CONNECTED WITH THE
@@ -398,4 +415,5 @@ LICENSOR'S DISCRETION.
 
 For commercial licensing, redistribution permission, rights
 complaints, security reports, or any other request, contact the
-Licensor at https://7xeh.dev or through the Official Repository.
+Licensor at https://7xeh.dev or on the Licensor's official Discord
+server (https://discord.gg/fXK34DeDW5).
