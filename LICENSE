@@ -1,124 +1,401 @@
-SLT Source-Available License v1.0
-Copyright (C) 2026 7xeh (https://7xeh.dev). All rights reserved.
+SLT Source-Available License v2.0
+Copyright (C) 2025-2026 7xeh (https://7xeh.dev). All rights reserved.
 
-This software (the "Software") is published as source-available under
-the terms below. It is NOT open source under the OSI definition.
+This software is published as source-available under the terms below.
+It is NOT open source under the OSI definition, and it is NOT free
+software under the FSF definition. Being able to read the code does
+not give you the right to republish it.
 
-================================================================
-1. WHAT YOU MAY DO
-================================================================
-
-You are permitted, free of charge, to:
-
-  (a) View, read, and study the source code of the Software for any
-      lawful purpose.
-
-  (b) Clone or fork the repository (including via GitHub's fork
-      feature) for the purpose of:
-        - Personal study and learning;
-        - Local modification for your own private use;
-        - Preparing and submitting pull requests back to the original
-          repository at https://github.com/7xeh/SpicyLyricTranslator.
-
-  (c) Run the Software on your own systems for personal,
-      non-commercial use.
+By copying, modifying, running, or contributing to the Software, or
+by using the Licensor Services, you agree to this license. If you do
+not agree, you have no permission to do any of those things.
 
 ================================================================
-2. WHAT YOU MAY NOT DO
+1. DEFINITIONS
 ================================================================
 
-Without prior, explicit, written permission from the copyright holder
-(7xeh), you MAY NOT:
+  "Licensor" means 7xeh, the copyright holder.
 
-  (a) Publish, release, distribute, or otherwise make available the
-      Software, in original or modified form, as a separate project,
-      package, plugin, extension, or product. This includes, without
-      limitation:
-        - Publishing the Software (or any derivative) to the Spicetify
-          Marketplace, npm, any package registry, app store, or any
-          other distribution channel;
-        - Releasing pre-built binaries, compiled bundles, or installers
-          based on the Software;
-        - Hosting the Software as a service or making it available
-          through a website or web application.
+  "You" means the individual or legal entity exercising any right
+  under this license. If you act on behalf of an organization, "You"
+  includes that organization, and you confirm you have authority to
+  bind it.
 
-  (b) Use the Software, in original or modified form, for any
-      commercial purpose. "Commercial purpose" includes, without
-      limitation:
-        - Selling the Software or access to it;
-        - Bundling the Software into any paid product or service;
-        - Using the Software to generate revenue, directly or
-          indirectly.
+  "Software" means Spicy Lyric Translator ("SLT") as published by the
+  Licensor, in any version, including its source code, compiled or
+  bundled output, the loader, the installer, build and deployment
+  scripts, tests, CSS and style maps, documentation, images,
+  animations, and all other files in the Official Repository or in
+  official releases.
 
-  (c) Publish or release any "alternative version", "free version",
-      "community edition", "fork", "rebrand", or substantially similar
-      derivative of the Software, regardless of whether any payment is
-      received.
+  "Official Repository" means https://github.com/7xeh/SpicyLyricTranslator,
+  any address GitHub redirects to or from it (including
+  https://github.com/7xeh/SpicyLyricTranslate), and any successor
+  repository the Licensor designates.
 
-  (d) Remove, alter, or obscure this license, the copyright notice, or
-      attribution to the original author in any copy or derivative
-      of the Software.
+  "Official Channels" means the Official Repository, its GitHub
+  Releases, the Licensor's own listing on the Spicetify Marketplace,
+  and https://7xeh.dev.
 
-================================================================
-3. CONTRIBUTIONS
-================================================================
+  "Licensor Services" means any server, API, website, or endpoint
+  operated by the Licensor, including everything under
+  https://7xeh.dev, such as the documentation, status, and report
+  pages and the version, release, and connectivity endpoints.
 
-By submitting a pull request, issue, patch, or other contribution to
-the original repository, you grant 7xeh a perpetual, worldwide,
-royalty-free, irrevocable, sublicensable license to use, reproduce,
-modify, distribute, and relicense your contribution as part of the
-Software under any terms 7xeh chooses, including future commercial
-licenses.
+  "Derivative" means any work that contains, is based on, or is
+  derived from the Software or any portion of it, whether modified,
+  translated, ported to another programming language, transpiled,
+  minified, obfuscated, reformatted, refactored, or rewritten using
+  the Software as a reference, by any means, including automated or
+  AI-assisted tools.
 
-================================================================
-4. TERMINATION
-================================================================
+  "Distribute" means to make the Software or a Derivative available to
+  anyone other than You by any means, including publishing, uploading,
+  hosting, mirroring, sharing a file or a link to a copy, bundling,
+  or providing access over a network.
 
-The permissions granted in Section 1 terminate automatically and
-immediately if you violate any term of this license. Upon termination,
-you must cease all use of the Software and destroy all copies in your
-possession.
+  "Written permission" means permission given by the Licensor in a
+  signed document, an email, or a message from the Licensor's own
+  verified account on GitHub or Discord, that names You and states
+  what is permitted. Permission is personal to You, cannot be
+  transferred, and can be revoked at any time unless the permission
+  itself says otherwise.
 
 ================================================================
-5. NO WARRANTY
+2. WHAT YOU MAY DO
 ================================================================
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
-IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
-DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT,
-OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE
-OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Subject to full compliance with this license, the Licensor grants You
+a limited, personal, worldwide, non-exclusive, non-transferable,
+non-sublicensable, revocable, royalty-free permission to:
+
+  (a) View, read, and study the source code for learning, review, or
+      security research.
+
+  (b) Install the Software from Official Channels, or build it
+      yourself from a clone of the Official Repository, and run it on
+      devices You own or control, for Your own personal,
+      non-commercial use. Running it on a work or school computer for
+      Your own listening counts as personal use.
+
+  (c) Modify Your own local copy for Your own private use on devices
+      You own or control. A modified copy may not be shared with
+      anyone, including friends, servers, or communities.
+
+  (d) Fork the Official Repository, including through GitHub's fork
+      feature, solely to prepare and submit pull requests or patches
+      to the Official Repository. A public fork is allowed only while
+      it is used for that purpose, and only if:
+        - it stays a GitHub fork linked to the Official Repository,
+          and is not re-uploaded as a standalone repository;
+        - it keeps this license and all notices unchanged;
+        - it publishes no releases, packages, or built bundles;
+        - it does not carry the "spicetify-extensions" topic or any
+          other tag, manifest change, or metadata whose purpose or
+          effect is to list it on the Spicetify Marketplace or any
+          other catalog;
+        - it is not promoted, linked, or offered to others as a
+          version of the Software to install.
+
+  (e) Quote short excerpts of the source code in bug reports, issues,
+      code reviews, security disclosures, tutorials, and commentary,
+      with attribution to the Licensor and a link to the Official
+      Repository, limited to what that purpose needs.
+
+  (f) Link to Official Channels, and publish guides, videos, reviews,
+      and screenshots that show the Software in use or explain how to
+      install it from Official Channels. Showing the Software in
+      monetized videos or streams is allowed, provided the Software
+      itself is not sold, paywalled, or presented as Your own work.
+
+  (g) Create separate themes, extensions, and tools that interoperate
+      with the Software only through its public surface (rendered DOM
+      elements and class names, documented settings, and browser
+      storage keys), provided they contain no code or assets copied
+      from the Software. Such works are not Derivatives.
 
 ================================================================
-6. INDEPENDENCE FROM THIRD-PARTY SOFTWARE
+3. WHAT YOU MAY NOT DO
 ================================================================
 
-The Software is designed to operate alongside the "Spicy Lyrics"
-extension by Spikerko (https://github.com/Spikerko/spicy-lyrics),
-which is licensed separately under AGPL-3.0.
+Without the Licensor's prior written permission, You may not:
 
-The Software is an independent work. It does not incorporate, bundle,
-or statically link any source code, assets, or compiled output from
-Spicy Lyrics. The Software interacts with Spicy Lyrics solely through
-public interfaces: DOM elements rendered in the host application,
-publicly accessible HTTP endpoints, and browser-managed local storage
-keys. Such interface-level interoperation does not constitute a
-derivative work under applicable copyright law.
+  (a) Distribute the Software or any Derivative, in original or
+      modified form, in whole or in part. This includes:
+        - publishing it to the Spicetify Marketplace, npm, any package
+          registry, extension store, app store, or theme or plugin
+          catalog;
+        - re-hosting or mirroring source code, release bundles, the
+          loader, or the installer outside Official Channels;
+        - including it in modpacks, collections, or preconfigured
+          Spotify or Spicetify builds;
+        - publishing installers or scripts that download, install, or
+          update it, other than links and written instructions that
+          send people to Official Channels to install it themselves;
+        - offering it as a hosted service, web application, or remote
+          script.
 
-Accordingly, the licensing terms of Spicy Lyrics (AGPL-3.0) apply only
-to Spicy Lyrics' own source code and do not extend to the Software.
-The Software is licensed solely under the terms set forth in this
-license.
+  (b) Publish or release any fork, alternative version, "free
+      version", "lite version", "community edition", rebrand, port,
+      clone, or substantially similar work based on the Software,
+      whether or not payment is involved and whether or not it is
+      labeled unofficial.
 
-End users are responsible for complying with the licenses of any
-third-party software they install alongside the Software, including
-Spicy Lyrics and Spicetify.
+  (c) Copy any portion of the Software (functions, modules, styles,
+      prompts, translation logic, romanization or language detection
+      logic, caching logic, user interface, or assets) into another
+      project, product, or Derivative, except as allowed by Section
+      2(e).
+
+  (d) Use the Software or any Derivative for a commercial purpose.
+      Commercial purpose means selling, licensing, renting, or
+      charging for the Software or access to it, bundling it with any
+      paid product or service, placing it behind a paywall,
+      subscription, donation tier, or "supporter" gate, or using it as
+      part of any offering that generates revenue for You or anyone
+      else. Section 2(f) is the only exception.
+
+  (e) Use the Software, its source code, or its documentation as
+      training, fine-tuning, evaluation, or retrieval data for any
+      machine learning or AI system, or prompt an AI system with the
+      Software to produce a work that replaces or competes with it.
+      Using an AI assistant to help You understand the code for Your
+      own study, or to prepare a pull request to the Official
+      Repository, is allowed.
+
+  (f) Remove, alter, or obscure this license, the copyright notice,
+      attribution to the Licensor, version or build identifiers, or
+      links to Official Channels in any copy You are allowed to keep.
+
+  (g) Use the names "Spicy Lyric Translator", "Spicy Lyric
+      Translater", "SLT", or the Licensor's name, logos, or branding
+      in a way that suggests a work is official, endorsed by, or
+      affiliated with the Licensor, or as the name of a competing
+      work.
+
+  (h) Access or use Licensor Services other than through copies of
+      the Software installed or built as allowed by Section 2(b) and
+      2(c), or through the Licensor's own websites in a normal
+      browser. This includes scraping, mirroring, automated report
+      submissions, proxying, automated polling, stress testing,
+      spoofing version data or user counts, or building other software
+      on top of those endpoints.
+
+  (i) Misrepresent the origin of the Software or claim it, or any
+      portion of it, as Your own work.
+
+Anything not expressly permitted in this license is prohibited.
 
 ================================================================
-7. CONTACT
+4. CONTRIBUTIONS
 ================================================================
 
-For commercial licensing, redistribution permission, or any other
-inquiries, contact: https://7xeh.dev
+  (a) "Contribution" means any pull request, patch, code, text,
+      translation, design, or other material You submit to the
+      Official Repository or the Licensor in connection with the
+      Software, including through issues, discussions, Discord, or
+      email.
+
+  (b) You grant the Licensor a perpetual, irrevocable, worldwide,
+      royalty-free, fully paid, non-exclusive, transferable, and
+      sublicensable license to use, reproduce, modify, prepare
+      derivative works of, display, perform, distribute, and
+      relicense Your Contribution under any terms, including
+      proprietary and commercial terms.
+
+  (c) You grant the Licensor and recipients of the Software a
+      perpetual, irrevocable, worldwide, royalty-free license under
+      any patent claims You own or control that are necessarily
+      infringed by Your Contribution, alone or combined with the
+      Software, to make, use, sell, offer for sale, import, and
+      otherwise transfer the Software.
+
+  (d) You represent that each Contribution is Your original work, or
+      that You have the right to submit it under these terms, and
+      that it does not knowingly infringe anyone's rights. If any
+      part of a Contribution comes from a third party or was
+      generated by an AI tool, You will say so in the submission.
+
+  (e) To the extent permitted by law, You waive, and agree not to
+      assert, any moral rights in Your Contribution against the
+      Licensor or its licensees.
+
+  (f) The Licensor has no obligation to accept, use, credit, or
+      maintain any Contribution. Contributing does not give You any
+      right to Distribute the Software or any Derivative.
+
+================================================================
+5. THIRD-PARTY SOFTWARE AND SERVICES
+================================================================
+
+  (a) The Software is designed to run alongside Spotify, Spicetify,
+      and the "Spicy Lyrics" extension by Spikerko
+      (https://github.com/Spikerko/spicy-lyrics), which is licensed
+      separately under AGPL-3.0.
+
+  (b) The Software is an independent work. It does not include,
+      bundle, or statically link any source code, assets, or compiled
+      output from Spicy Lyrics. It interoperates with Spicy Lyrics
+      and Spotify only through public interfaces: DOM elements and
+      class names rendered in the host application, publicly
+      reachable HTTP responses, and browser-managed storage. Style
+      rules and selector maps that target those public class names are
+      the Software's own expression. The Licensor's position is that
+      this interoperation does not make the Software a derivative work
+      of Spicy Lyrics, and the Software is licensed solely under this
+      license.
+
+  (c) At runtime the Software may load third-party libraries (for
+      example kuromoji, under the Apache License 2.0) from public
+      CDNs, and sends lyric text to the translation provider You
+      choose (such as Google, LibreTranslate, DeepL, OpenAI, Google
+      Gemini, xAI, Anthropic, or a custom endpoint). Those libraries
+      and services are governed by their own licenses, terms, and
+      privacy policies. This license does not apply to them and
+      grants no rights in them.
+
+  (d) You are solely responsible for complying with the terms of
+      Spotify, Spicetify, Spicy Lyrics, and any provider You use, and
+      for any charges, quota use, rate limits, or account actions
+      that result from API keys or endpoints You configure. API keys
+      You enter are stored on Your device and sent to the provider
+      they belong to, either directly or, when a provider blocks
+      direct requests, through the Spicetify community CORS proxy
+      (https://cors-proxy.spicetify.app), which is a third-party
+      service under Section 5(c). The Licensor never receives them.
+
+================================================================
+6. SECURITY RESEARCH
+================================================================
+
+Good-faith security research on Your own installation is allowed.
+Report vulnerabilities privately to the Licensor through
+https://7xeh.dev or the Official Repository's private security
+reporting, and allow reasonable time for a fix before public
+disclosure. This section does not permit testing against Licensor
+Services beyond the normal traffic of a single installed copy, or
+accessing accounts, tokens, or data that are not Yours.
+
+================================================================
+7. TERMINATION
+================================================================
+
+  (a) Your permissions under this license end automatically if You
+      breach any of its terms.
+
+  (b) If this is Your first breach and You fully cure it within 30
+      days after the Licensor notifies You, by removing every
+      unauthorized copy, release, listing, and Derivative You
+      published or caused to be published, Your permissions are
+      reinstated. A later breach ends them permanently.
+
+  (c) Your permissions also end immediately and permanently if You
+      start any legal claim alleging that the Software infringes a
+      patent or other right, except a counterclaim in a suit the
+      Licensor brought against You.
+
+  (d) On termination You must stop using the Software and the
+      Licensor Services, delete all copies and Derivatives in Your
+      possession or control, and take down any copy, fork, release,
+      or listing You published.
+
+  (e) Licenses You granted in Section 4 survive termination.
+      Sections 1, 3, 4, 5(d), 7, 8, 9, and 10 also survive.
+
+================================================================
+8. NO WARRANTY
+================================================================
+
+THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY
+OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
+TITLE, NON-INFRINGEMENT, ACCURACY OF TRANSLATIONS, AND UNINTERRUPTED
+OR ERROR-FREE OPERATION. LICENSOR SERVICES MAY CHANGE, BREAK, OR BE
+DISCONTINUED AT ANY TIME WITHOUT NOTICE. UPDATES ARE PROVIDED AT THE
+LICENSOR'S DISCRETION.
+
+================================================================
+9. LIMITATION OF LIABILITY AND INDEMNITY
+================================================================
+
+  (a) TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE
+      LICENSOR OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+      INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR EXEMPLARY DAMAGES,
+      INCLUDING LOSS OF DATA, ACCOUNT SUSPENSION, THIRD-PARTY API
+      CHARGES, OR LOSS OF PROFITS, ARISING FROM OR CONNECTED WITH THE
+      SOFTWARE, LICENSOR SERVICES, OR THIS LICENSE, WHETHER IN
+      CONTRACT, TORT, OR OTHERWISE, EVEN IF ADVISED OF THE
+      POSSIBILITY OF SUCH DAMAGES.
+
+  (b) You will defend, indemnify, and hold harmless the Licensor
+      against any claim, loss, or cost (including reasonable legal
+      fees) arising from Your breach of this license, or from Your
+      Distribution or use of the Software or any Derivative in
+      violation of it.
+
+================================================================
+10. GENERAL
+================================================================
+
+  (a) Reservation of rights. The Software is licensed, not sold. The
+      Licensor keeps all rights, title, and interest not expressly
+      granted. No rights are granted by implication, estoppel, or
+      otherwise.
+
+  (b) Enforcement. Breach of Section 3 causes harm that money alone
+      cannot repair. The Licensor may seek injunctive relief, issue
+      takedown notices (including under the DMCA or equivalent laws),
+      and request removal from any platform or catalog, in addition
+      to any other remedy. Unauthorized access to or use of Licensor
+      Services under Section 3(h) is also "without authority" for
+      purposes of the Computer Fraud and Abuse Act (18 U.S.C. 1030)
+      and the Virginia Computer Crimes Act (Va. Code 18.2-152.1 et
+      seq.), and the Licensor may pursue any civil remedy those laws
+      provide.
+
+  (c) License versions. The Licensor may publish new versions of this
+      license. Each release of the Software is governed by the license
+      included with it. Copies You obtained under an earlier version
+      stay under that version, and installing, building, or updating
+      to a later release, or continuing to use the Licensor Services
+      after a new version is published, means accepting that version.
+
+  (d) Severability. If any term is held unenforceable, it will be
+      limited to the minimum extent necessary, and the rest of this
+      license stays in effect.
+
+  (e) No waiver. Failure or delay in enforcing any term is not a
+      waiver of that term or any other.
+
+  (f) Entire agreement. This license, together with any written
+      permission from the Licensor, is the entire agreement about the
+      Software and the Licensor Services. If they conflict, the
+      written permission controls for what it covers.
+
+  (g) Governing law and venue. This license is governed by the
+      federal laws of the United States of America, including the
+      Copyright Act (17 U.S.C.), and, where state law applies, by the
+      laws of the Commonwealth of Virginia, including the Virginia
+      Uniform Computer Information Transactions Act (Va. Code
+      59.1-501.1 et seq.), without regard to conflict of law rules.
+      The Licensor Services are hosted in Virginia, and You agree
+      this is a reasonable basis for this choice. The United Nations
+      Convention on Contracts for the International Sale of Goods
+      does not apply. Any dispute arising from this license, the
+      Software, or the Licensor Services will be brought exclusively
+      in the state or federal courts located in the Commonwealth of
+      Virginia, and You consent to their personal jurisdiction and
+      waive any objection to venue there. The Licensor may still
+      seek injunctive relief or issue takedown notices in any
+      jurisdiction where a breach occurs.
+
+  (h) Interpretation. Headings are for convenience only. "Including"
+      means "including without limitation".
+
+================================================================
+11. CONTACT
+================================================================
+
+For commercial licensing, redistribution permission, rights
+complaints, security reports, or any other request, contact the
+Licensor at https://7xeh.dev or through the Official Repository.

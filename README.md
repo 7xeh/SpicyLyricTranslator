@@ -83,7 +83,7 @@ Join the official Discord for live support, bug reports, feature requests, trans
 
 ## License
 
-Source-available under the SLT Source-Available License v1.0 — see [LICENSE](LICENSE). Not OSI open source.
+Source-available under the SLT Source-Available License v2.0. See [LICENSE](LICENSE). You can read, study, run, and privately modify SLT, and send pull requests. Republishing, forks released as their own project, marketplace listings, and commercial use need written permission from 7xeh. Not OSI open source.
 
 ---
 
